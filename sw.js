@@ -1,5 +1,5 @@
 // Keeps the whole app on the phone. Change VERSION whenever any file changes.
-const VERSION="mahoura-1.3";
+const VERSION="mahoura-1.4";
 const FILES=["./","index.html","manifest.webmanifest","icon-180.png","icon-192.png","icon-512.png"];
 self.addEventListener("install",e=>e.waitUntil(
   caches.open(VERSION).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:"reload"})))).then(()=>self.skipWaiting())));

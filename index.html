@@ -341,6 +341,8 @@ input#amount{font-weight:800;font-size:21px;direction:ltr;text-align:right}
 .mbars .bar{height:7px}
 .mnet{text-align:left;direction:ltr;font-size:13px}
 .muted{color:var(--muted)}
+.pdfbtn{font-weight:700;color:var(--accent);min-height:48px}
+.pdfbtn:disabled{opacity:.45;cursor:default}
 .legend{display:flex;gap:14px;font-size:13px;color:var(--muted)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-left:5px;vertical-align:-1px}
 </style>
@@ -354,6 +356,8 @@ input#amount{font-weight:800;font-size:21px;direction:ltr;text-align:right}
     </div>
     <div class="yearnav" id="yearNav" hidden><button type="button" id="yPrev" aria-label="سال قبل">›</button><span id="yName"></span><button type="button" id="yNext" aria-label="سال بعد">‹</button></div>
     <div id="repBody" style="display:flex;flex-direction:column;gap:12px"></div>
+    <button type="button" class="ghost pdfbtn" id="pdf"></button>
+    <div class="msg" id="pdfMsg" role="status"></div>
   </section>
 
 <style>
@@ -838,11 +842,132 @@ function renderReport(){
   $("rMonth").setAttribute("aria-pressed",repMode==="month");$("rYear").setAttribute("aria-pressed",repMode==="year");
   $("yearNav").hidden=repMode!=="year";
   $("repBody").innerHTML=repMode==="year"?yearReport():monthReport();
+  showPdfButton();
 }
 $("rMonth").onclick=()=>{repMode="month";renderReport()};
 $("rYear").onclick=()=>{repMode="year";renderReport()};
 $("yPrev").onclick=()=>{view={y:view.y-1,m:view.m};render()};
 $("yNext").onclick=()=>{view={y:view.y+1,m:view.m};render()};
+
+/* ---------- PDF report ----------
+   Pages are drawn on a canvas, so Persian text comes out exactly as on screen, and stored as pictures
+   in a PDF made only of ASCII characters: every version can save it like a text file. */
+function pdfMsg(t){$("pdfMsg").textContent=t}
+function ascii85(bin){
+  const out=[];let line="";
+  for(let i=0;i<bin.length;i+=4){
+    const n=Math.min(4,bin.length-i);let v=0;
+    for(let k=0;k<4;k++)v=v*256+(k<n?bin.charCodeAt(i+k):0);
+    if(v===0&&n===4)line+="z";
+    else{let s="";for(let k=0;k<5;k++){s=String.fromCharCode(33+v%85)+s;v=Math.floor(v/85)}line+=s.slice(0,n+1)}
+    if(line.length>200){out.push(line);line=""}
+  }
+  out.push(line+"~>");return out.join("\n");
+}
+function pdfFile(images){ // images: [{w,h,data}] with ascii85 JPEG data, one per A4 page
+  let s="%PDF-1.4\n";const at=[],obj=(n,b)=>{at[n]=s.length;s+=n+" 0 obj\n"+b+"\nendobj\n"};
+  obj(1,"<</Type/Catalog/Pages 2 0 R>>");
+  obj(2,"<</Type/Pages/Count "+images.length+"/Kids["+images.map((_,i)=>(3+i*3)+" 0 R").join(" ")+"]>>");
+  images.forEach((m,i)=>{const n=3+i*3,draw="595 0 0 842 0 0 cm /P Do";
+    obj(n,"<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</P "+(n+2)+" 0 R>>>>/Contents "+(n+1)+" 0 R>>");
+    obj(n+1,"<</Length "+draw.length+">>\nstream\n"+draw+"\nendstream");
+    obj(n+2,"<</Type/XObject/Subtype/Image/Width "+m.w+"/Height "+m.h+"/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter[/ASCII85Decode/DCTDecode]/Length "+m.data.length+">>\nstream\n"+m.data+"\nendstream")});
+  const x=s.length,n=at.length;
+  return s+"xref\n0 "+n+"\n0000000000 65535 f \n"+at.slice(1).map(a=>String(a).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<</Size "+n+"/Root 1 0 R>>\nstartxref\n"+x+"\n%%EOF\n";
+}
+function reportPdf(){
+  const W=595,H=842,L=36,R=W-36,BOTTOM=H-46,C={ink:"#18231f",muted:"#56645e",rule:"#d9e1dc",accent:"#0e5a52",soft:"#edf3f0",in:"#1f7a45",out:"#b0412e"};
+  const cv=document.createElement("canvas"),g=cv.getContext("2d",{alpha:false}),pages=[];let ops,y;
+  const font=(size,weight)=>weight+" "+size+"px Vazirmatn, Tahoma, sans-serif";
+  const width=(t,size,weight)=>{g.font=font(size,weight);return g.measureText(t).width};
+  const page=()=>{ops=[];pages.push(ops);y=40};
+  const box=(x,yy,w,h,c)=>ops.push(()=>{g.fillStyle=c;g.fillRect(x,yy,w,h)});
+  // x is the right edge for words, the left edge for amounts
+  const text=(t,x,yy,o)=>{o=Object.assign({size:10,weight:400,color:C.ink,align:"right",dir:"rtl",max:0},o);let size=o.size;
+    if(o.max)while(size>5&&width(t,size,o.weight)>o.max)size-=.5;
+    ops.push(()=>{g.font=font(size,o.weight);g.fillStyle=o.color;g.textAlign=o.align;g.direction=o.dir;g.textBaseline="alphabetic";g.fillText(t,x,yy)})};
+  const num=(n,x,yy,o)=>text(signed(n),x,yy,Object.assign({align:"left",dir:"ltr"},o));
+  const wrap=(t,max,size)=>{const lines=[];let cur="";
+    String(t).split(/\s+/).forEach(w=>{
+      while(width(w,size,400)>max){let k=w.length;while(k>1&&width(w.slice(0,k),size,400)>max)k--;if(cur){lines.push(cur);cur=""}lines.push(w.slice(0,k));w=w.slice(k)}
+      const j=cur?cur+" "+w:w;if(width(j,size,400)>max){lines.push(cur);cur=w}else cur=j});
+    if(cur)lines.push(cur);return lines.length?lines:[""]};
+  const year=repMode==="year",period=year?"سال "+faDigits(view.y):MONTHS[view.m-1]+" "+faDigits(view.y);
+  const arr=txIn(view.y,year?0:view.m).slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.created||0)-(b.created||0));
+  const ti=sumOf(arr,"in"),to=sumOf(arr,"out");
+  const heading=(t,room)=>{if(y+(room||60)>BOTTOM)page();y+=20;text(t,R,y,{size:13,weight:700,color:C.accent});y+=8};
+  // cols: [title, width, kind] from right to left; kind "n" is an amount
+  const table=(cols,rows,opt)=>{opt=opt||{};
+    const full=cols.reduce((a,c)=>a+c[1],0),fs=9.5;
+    const head=()=>{box(L,y,R-L,20,C.accent);let x=R;cols.forEach(c=>{text(c[0],c[2]==="n"?x-c[1]+6:x-6,y+14,{size:9.5,weight:700,color:"#ffffff",align:c[2]==="n"?"left":"right"});x-=c[1]});y+=20};
+    head();
+    rows.forEach((r,i)=>{
+      const cells=r.cells.map((v,k)=>cols[k][2]==="n"?v:r.bold?[String(v)]:wrap(v,cols[k][1]-10,fs));
+      const lines=Math.max(1,...cells.filter(Array.isArray).map(a=>a.length)),h=lines*14+6;
+      if(y+h>BOTTOM){page();head()}
+      if(r.bold)box(L,y,R-L,h,C.soft);
+      let x=R;cells.forEach((v,k)=>{const w=cols[k][1];
+        if(cols[k][2]==="n"){if(v)num(v,x-w+6,y+14,{size:fs,weight:r.bold?700:400,color:cols[k][3]||(v<0?C.out:C.ink),max:w-10})}
+        else v.forEach((t,j)=>text(t,x-6,y+14+j*14,{size:fs,weight:r.bold?700:400,max:r.bold?0:w-10}));
+        x-=w});
+      y+=h;box(L,y-.5,R-L,.5,C.rule)});
+  };
+  page();
+  // logo and title
+  ops.push(()=>{const rr=(x,yy,w,h,r,c)=>{g.fillStyle=c;g.beginPath();g.moveTo(x+r,yy);g.arcTo(x+w,yy,x+w,yy+h,r);g.arcTo(x+w,yy+h,x,yy+h,r);g.arcTo(x,yy+h,x,yy,r);g.arcTo(x,yy,x+w,yy,r);g.fill()};
+    const k=46/512,X=R-46,Y=34;rr(X,Y,46,46,10,C.accent);rr(X+107*k,Y+85*k,298*k,342*k,37*k,"#f2f5f1");
+    g.fillStyle="#e0a526";g.beginPath();g.arc(X+303*k,Y+178*k,50*k,0,7);g.fill();g.fillStyle="#f2f5f1";g.beginPath();g.arc(X+322*k,Y+170*k,43*k,0,7);g.fill();
+    rr(X+149*k,Y+241*k,214*k,36*k,18*k,C.in);rr(X+235*k,Y+306*k,128*k,36*k,18*k,C.out)});
+  text("حسابداری ماهورا",R-56,54,{size:18,weight:800,color:C.accent});
+  text("گزارش ریز "+period+(cur?"، پوشهٔ "+folderName(cur):"، همهٔ پوشه‌ها"),R-56,74,{size:12,weight:700,max:330});
+  text("تاریخ تهیه: "+fmtLong(todayISO()),L,54,{size:9,color:C.muted,align:"left"});
+  text("همهٔ مبلغ‌ها به تومان",L,70,{size:9,color:C.muted,align:"left"});
+  y=96;
+  [["درآمد",ti,C.in],["هزینه",to,C.out],["مانده",ti-to,ti-to<0?C.out:C.ink]].forEach(([t,n,c],i)=>{const w=(R-L-20)/3,x=R-i*(w+10);
+    box(x-w,y,w,48,C.soft);text(t,x-10,y+17,{size:10,color:C.muted});text(signed(n),x-w/2,y+38,{size:16,weight:800,color:c,align:"center",dir:"ltr",max:w-16})});
+  y+=54;
+  const net=r=>r[1]-r[2],sumRow=(t,i,o,n)=>({bold:true,cells:n?[t,i,o,i-o]:[t,i,o]});
+  const four=t=>[[t,R-L-330,""],["درآمد",110,"n",C.in],["هزینه",110,"n",C.out],["مانده",110,"n"]];
+  if(year){
+    heading("ماه به ماه");
+    table(four("ماه"),MONTHS.map((n,i)=>{const a=arr.filter(t=>jParts(t.date).m===i+1),r=[n,sumOf(a,"in"),sumOf(a,"out")];return a.length?{cells:[...r,net(r)]}:null}).filter(Boolean).concat(sumRow("جمع سال",ti,to,true)));
+  }
+  if(!cur){
+    heading("به تفکیک پوشه");
+    table(four("پوشه"),folders.map(f=>{const a=arr.filter(t=>folderOf(t)===f.id),r=[f.name,sumOf(a,"in"),sumOf(a,"out")];return a.length?{cells:[...r,net(r)]}:null}).filter(Boolean).concat(sumRow("جمع",ti,to,true)));
+  }
+  [["out","هزینه به تفکیک دسته",to,C.out],["in","درآمد به تفکیک دسته",ti,C.in]].forEach(([k,title,total,c])=>{
+    const by={};arr.filter(t=>kindOf(t)===k).forEach(t=>{const b=by[t.cat]=by[t.cat]||[0,0];b[0]+=+t.amount||0;b[1]++});
+    const rows=Object.entries(by).sort((a,b)=>b[1][0]-a[1][0]);if(!rows.length)return;
+    heading(title);
+    table([["دسته",R-L-250,""],["تعداد",60,""],["سهم",60,""],["مبلغ",130,"n",c]],rows.map(([n,[v,q]])=>({cells:[n,fa(q),"٪"+fa(Math.round(v/total*100)),v]})));
+  });
+  // every entry
+  const note=R-L-26-62-92-150-(cur?0:62),cols=[["ردیف",26,""],["تاریخ",62,""],["دسته",92,""],...(cur?[]:[["پوشه",62,""]]),["توضیح",note,""],["درآمد",75,"n",C.in],["هزینه",75,"n",C.out]];
+  let no=0;
+  const line=t=>{const p=jParts(t.date);return {cells:[fa(++no).replace(/٬/g,""),faDigits(p.y+"/"+pad(p.m)+"/"+pad(p.d)),t.cat||"",...(cur?[]:[folderName(folderOf(t))]),t.note||"",kindOf(t)==="in"?+t.amount:0,kindOf(t)==="out"?+t.amount:0]}};
+  const total=(a,t)=>({bold:true,cells:["",t,"",...(cur?[]:[""]),"",sumOf(a,"in"),sumOf(a,"out")]});
+  if(year)MONTHS.forEach((n,i)=>{const a=arr.filter(t=>jParts(t.date).m===i+1);if(!a.length)return;heading("ریز تراکنش‌های "+n,80);table(cols,a.map(line).concat(total(a,"جمع "+n)))});
+  else{heading("ریز تراکنش‌ها",80);table(cols,arr.map(line).concat(total(arr,"جمع "+MONTHS[view.m-1])))}
+  const k=pages.length>40?1.6:pages.length>12?2:2.5;cv.width=Math.round(W*k);cv.height=Math.round(H*k);
+  const images=pages.map((list,i)=>{
+    ops=list;text("صفحهٔ "+faDigits(i+1)+" از "+faDigits(pages.length),W/2,H-22,{size:9,color:C.muted,align:"center"});
+    g.setTransform(k,0,0,k,0,0);g.fillStyle="#ffffff";g.fillRect(0,0,W,H);list.forEach(f=>f());
+    return {w:cv.width,h:cv.height,data:ascii85(atob(cv.toDataURL("image/jpeg",.82).split(",")[1]))};
+  });
+  const name="mahoura-"+view.y+(year?"":"-"+pad(view.m))+(cur?"-"+folderName(cur).replace(/[^\p{L}\p{N}]+/gu,"_"):"")+".pdf";
+  cv.width=cv.height=0;
+  return {name,data:pdfFile(images),count:arr.length};
+}
+function showPdfButton(){
+  const year=repMode==="year",b=$("pdf");
+  b.textContent="گرفتن PDF "+(year?"سال "+faDigits(view.y):MONTHS[view.m-1]+" "+faDigits(view.y))+(cur?"، پوشهٔ "+folderName(cur):"");
+  b.disabled=!txIn(view.y,year?0:view.m).length;pdfMsg("");
+}
+$("pdf").onclick=()=>{
+  let f;try{f=reportPdf()}catch(e){pdfMsg("PDF ساخته نشد. دوباره امتحان کن.");return}
+  pendingKind="pdf";app.exportFile(f.name,"application/pdf",f.data);
+};
 
 /* ---------- CSV ---------- */
 $("csv").onclick=()=>{
@@ -864,7 +989,7 @@ $("bkSave").onclick=()=>{
   pendingKind="backup";bkMsg("");
   app.exportFile("mahoura-backup-"+stamp()+".json","application/json",JSON.stringify({app:"mahoura-hesabdari",v:1,made:todayISO(),tx,outCats,inCats,folders}));
 };
-$("bkOpen").onclick=()=>{bkMsg("");app.chooseFile()};
+$("bkOpen").onclick=()=>{pendingKind="";bkMsg("");app.chooseFile()};
 function parseCSV(text){
   const rows=[];let r=[],f="",q=false;
   for(let i=0;i<text.length;i++){const c=text[i];
@@ -929,6 +1054,7 @@ window.appEvent=()=>{
   }
   const c=app.takeNotice();if(!c)return;
   if(c==="import"){const t=app.takeImport();if(t!=null)bkMsg(importText(t));return}
+  if(pendingKind==="pdf"&&c!=="import"&&c!=="open-failed"){pendingKind="";pdfMsg(c==="saved"?"PDF ذخیره شد.":NOTICES[c]||"");return}
   if(c==="saved"){if(pendingKind==="backup"){app.save("last-backup",now);showLast()}bkMsg(pendingKind==="csv"?"خروجی اکسل ذخیره شد.":pendingKind==="backup"?"پشتیبان ذخیره شد.":"فایل ذخیره شد.");return}
   bkMsg(NOTICES[c]||"");
 };
