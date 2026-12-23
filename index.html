@@ -163,6 +163,21 @@ h1{font-weight:800;font-size:26px;color:var(--accent)}
 .look button{border:0;background:none;border-radius:7px;min-width:44px;min-height:40px;padding:4px 10px;font-size:14px;font-weight:700;color:var(--muted);display:flex;align-items:center;justify-content:center}
 .look button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
 .look svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.folders{display:flex;flex-direction:column;gap:6px}
+.fbar{display:flex;flex-wrap:wrap;gap:6px}
+.fbar .chip{border-radius:9px 9px 4px 4px;min-height:44px;font-weight:700;background:var(--sheet)}
+.fbar .chip[aria-pressed="true"]{background:var(--accent)}
+.fbar .link{margin-inline-start:auto}
+.folders .catedit{margin-top:4px}
+.txsub{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;min-width:0}
+.txmain .txsub select{font-size:13px;color:var(--accent);min-height:30px}
+.ftab{display:grid;grid-template-columns:minmax(4.5em,1fr) repeat(3,auto);gap:0 14px;font-size:14px}
+.ftab>*{display:contents}
+.ftab .fc{padding:7px 0;border-bottom:1px dashed var(--rule);display:flex;align-items:center;min-width:0;overflow-wrap:anywhere}
+.ftab .num{white-space:nowrap}
+@media (max-width:480px){.ftab{grid-template-columns:minmax(4.5em,1fr) repeat(2,auto);gap:0 18px}.ftab>*>:nth-child(4){display:none}}
+.ftab .fh{font-size:13px;color:var(--muted)}
+.ftab button.fc{border-width:0 0 1px;background:none;color:var(--accent);font-weight:700;text-align:right;min-height:44px}
 .monthbar{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:6px}
 .monthbar button{background:none;border:0;padding:6px 16px;border-radius:7px;font-size:22px;line-height:1;color:var(--accent);min-height:44px}
 .monthbar button:hover{background:var(--accent-soft)}
@@ -172,6 +187,8 @@ h1{font-weight:800;font-size:26px;color:var(--accent)}
 .summary>div+div{border-right:1px solid var(--rule)}
 .lbl{font-size:14px;color:var(--muted)}
 .big{font-weight:800;font-size:21px;overflow-wrap:anywhere}
+/* --n is the number of characters: long amounts shrink instead of breaking in two */
+@media (max-width:760px){.summary .big{font-size:max(12px,min(21px,calc(((100vw - 32px)/3 - 14px)/(var(--n,1)*.6))))}.summary>div{padding:12px 6px}}
 .big small{display:inline-block;white-space:nowrap;font-weight:500;font-size:13px;color:var(--muted);margin-right:3px}
 .c-in{color:var(--in)} .c-out{color:var(--out)}
 .todayline{font-size:14px;color:var(--muted);display:flex;gap:16px;flex-wrap:wrap}
@@ -204,6 +221,17 @@ h1{font-weight:800;font-size:26px;color:var(--accent)}
     <div class="monthname" id="monthname"></div>
     <button id="next" aria-label="ماه بعد">‹</button>
   </div>
+
+  <section class="folders" aria-label="پوشه‌ها">
+    <div class="fbar" id="fbar"></div>
+    <div class="catedit" id="foldEdit" hidden>
+      <div class="lbl">پوشه‌ها</div>
+      <div id="foldRows" style="display:flex;flex-direction:column;gap:8px"></div>
+      <div class="addrow"><input id="newFold" maxlength="30" autocomplete="off" placeholder="اسم پوشهٔ تازه" aria-label="اسم پوشهٔ تازه"><button type="button" class="ghost" id="addFold">افزودن</button></div>
+      <p class="hint">برای تغییر اسم، روی اسم بزن و عوضش کن. پوشه‌ای که تراکنش دارد حذف نمی‌شود.</p>
+      <div class="msg" id="foldMsg" role="status"></div>
+    </div>
+  </section>
 
   <section class="summary" aria-label="خلاصهٔ ماه">
     <div><span class="lbl">درآمد ماه</span><span class="big num c-in" id="sIn">۰</span></div>
@@ -268,6 +296,10 @@ input#amount{font-weight:800;font-size:21px;direction:ltr;text-align:right}
         </div>
         <div class="dquick"><span class="words" id="dateFa"></span><span><button type="button" class="link" id="dToday">امروز</button><button type="button" class="link" id="dYest">دیروز</button></span></div>
       </div>
+    </div>
+    <div>
+      <div class="chiphead"><span class="lbl">پوشه (این مال کیست؟)</span></div>
+      <div class="chips" id="foldChips"></div>
     </div>
     <div>
       <div class="chiphead"><span class="lbl">دسته</span><button type="button" class="link" id="catToggle" aria-expanded="false" aria-controls="catEdit">ویرایش دسته‌ها</button></div>
@@ -387,6 +419,13 @@ const DEF_OUT=["خوراک و خرید روزانه","رفت‌وآمد","قبو
 const DEF_IN=["حقوق و دستمزد","فروش","پروژه","سود معامله","هدیه","سایر"];
 let outCats=[...DEF_OUT], inCats=[...DEF_IN];
 const catsOf=t=>t==="in"?inCats:outCats;
+/* Folders. An entry made before folders existed has no "f" and belongs to the first one. */
+const DEF_FOLD=[["f1","امیر"],["f2","ماهورا"],["f3","پریسا"],["f4","مامان"],["f5","خانه"]].map(([id,name])=>({id,name}));
+let folders=DEF_FOLD.slice(), cur=null, fold=folders[0].id;
+const goodFolders=a=>Array.isArray(a)&&a.length>0&&a.every(x=>x&&typeof x.id==="string"&&/^[a-z0-9]{1,24}$/.test(x.id)&&typeof x.name==="string"&&x.name.trim())&&new Set(a.map(x=>x.id)).size===a.length;
+const folderOf=t=>folders.some(x=>x.id===t.f)?t.f:folders[0].id;
+const folderName=id=>(folders.find(x=>x.id===id)||folders[0]).name;
+const shown=()=>cur?tx.filter(t=>folderOf(t)===cur):tx;
 const MONTHS=["فروردین","اردیبهشت","خرداد","تیر","مرداد","شهریور","مهر","آبان","آذر","دی","بهمن","اسفند"];
 const $=id=>document.getElementById(id);
 
@@ -437,11 +476,11 @@ const app=window.AndroidApp||{
   exportFile(){},chooseFile(){},takeImport:()=>null,takeNotice:()=>null};
 function setStatus(t){$("status").textContent=t}
 function put(name,obj){let ok=false;try{ok=app.save(name,JSON.stringify(obj))}catch(e){}if(!ok)throw new Error("save")}
-function commit(nextTx,nextOut,nextIn){
+function commit(nextTx,nextOut,nextIn,nextFolders){
   if(locked) throw new Error("locked");
-  const o=nextOut||outCats,i=nextIn||inCats;
-  put("ledger",{v:1,tx:nextTx,outCats:o,inCats:i});
-  tx=nextTx;outCats=o;inCats=i;
+  const o=nextOut||outCats,i=nextIn||inCats,g=nextFolders||folders;
+  put("ledger",{v:1,tx:nextTx,outCats:o,inCats:i,folders:g});
+  tx=nextTx;outCats=o;inCats=i;folders=g;
 }
 const goodList=a=>Array.isArray(a)&&a.length&&a.every(x=>typeof x==="string"&&x.trim());
 const goodISO=d=>{if(!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(d))return false;const t=new Date(d+"T12:00:00Z");return !isNaN(t)&&t.toISOString().slice(0,10)===d&&d>"1900"&&d<"2200"};
@@ -450,14 +489,15 @@ function cleanTx(t){
   if(!t||typeof t!=="object") return null;
   const amount=Math.round(+t.amount),date=String(t.date||"");
   if(!(amount>0)||amount>1e15||!goodISO(date)||(t.type!=="in"&&t.type!=="out")) return null;
-  return {id:String(t.id||newId()),type:t.type,amount,cat:String(t.cat||"سایر").slice(0,60),note:String(t.note||"").slice(0,300),date,created:+t.created||0};
+  const f=typeof t.f==="string"&&/^[a-z0-9]{1,24}$/.test(t.f)?{f:t.f}:{};
+  return {...f,id:String(t.id||newId()),type:t.type,amount,cat:String(t.cat||"سایر").slice(0,60),note:String(t.note||"").slice(0,300),date,created:+t.created||0};
 }
 function initStore(){
   let raw=null;
   try{
     raw=app.load("ledger");
     if(raw){const d=JSON.parse(raw);if(!d||!Array.isArray(d.tx))throw new Error("shape");
-      tx=d.tx.map(cleanTx).filter(Boolean);if(goodList(d.outCats))outCats=d.outCats;if(goodList(d.inCats))inCats=d.inCats}
+      tx=d.tx.map(cleanTx).filter(Boolean);if(goodList(d.outCats))outCats=d.outCats;if(goodList(d.inCats))inCats=d.inCats;if(goodFolders(d.folders))folders=d.folders}
     setStatus(app.statusText());
   }catch(e){
     locked=true;setStatus("خطا در خواندن اطلاعات");
@@ -466,13 +506,15 @@ function initStore(){
 }
 async function addTx(t){commit(tx.concat([t]));render()}
 async function updateCat(id,c){commit(tx.map(t=>t.id===id?Object.assign({},t,{cat:c}):t));render()}
+async function moveTx(id,f){commit(tx.map(t=>t.id===id?Object.assign({},t,{f}):t));render()}
+async function saveFolders(next){commit(tx,null,null,next)}
 async function removeTx(id){commit(tx.filter(t=>t.id!==id));render()}
 
 /* ---------- categories ---------- */
 const withList=l=>type==="in"?[tx,outCats,l]:[tx,l,inCats];
 function afterCatsChange(){
   if(!catsOf(type).includes(cat)) cat=catsOf(type)[0];
-  renderChips();renderCatEdit();render();
+  renderChips();renderCatEdit();renderFoldEdit();render();
 }
 function catMsg(t){$("catMsg").textContent=t}
 function renderCatEdit(){
@@ -530,6 +572,73 @@ $("catToggle").onclick=()=>{
   catMsg("");renderCatEdit();
 };
 
+/* ---------- folders ---------- */
+function foldMsg(t){$("foldMsg").textContent=t}
+function chipOf(name,on,go){const b=document.createElement("button");b.type="button";b.className="chip";b.textContent=name;b.setAttribute("aria-pressed",on);b.onclick=go;return b}
+function openFolder(id){cur=id;if(id)fold=id;render()}
+function renderFolders(){
+  if(!folders.some(x=>x.id===cur))cur=null;
+  if(!folders.some(x=>x.id===fold))fold=folders[0].id;
+  const bar=$("fbar"),open=!$("foldEdit").hidden;
+  bar.replaceChildren(chipOf("همه",!cur,()=>openFolder(null)),...folders.map(x=>chipOf(x.name,cur===x.id,()=>openFolder(x.id))));
+  const e=document.createElement("button");e.type="button";e.className="link";e.id="foldToggle";e.textContent=open?"بستن":"ویرایش پوشه‌ها";
+  e.setAttribute("aria-expanded",open);e.setAttribute("aria-controls","foldEdit");
+  e.onclick=()=>{$("foldEdit").hidden=open;foldMsg("");renderFoldEdit();renderFolders()};
+  bar.appendChild(e);
+  $("foldChips").replaceChildren(...folders.map(x=>chipOf(x.name,fold===x.id,()=>{fold=x.id;renderFolders()})));
+  $("csv").textContent=cur?"خروجی اکسل این پوشه":"خروجی اکسل (CSV)";
+}
+function renderFoldEdit(){
+  if($("foldEdit").hidden)return;
+  $("foldRows").replaceChildren(...folders.map((x,i)=>{
+    const r=document.createElement("div");r.className="catrow";
+    const inp=document.createElement("input");inp.value=x.name;inp.maxLength=30;inp.id="foldName-"+i;inp.setAttribute("aria-label","اسم پوشه");
+    inp.addEventListener("change",()=>renameFolder(x.id,inp));
+    inp.addEventListener("keydown",e=>{if(e.key==="Enter")inp.blur()});
+    const del=document.createElement("button");del.type="button";del.className="catdel";del.textContent="حذف";del.disabled=folders.length<2;
+    del.onclick=()=>{
+      const n=tx.filter(t=>folderOf(t)===x.id).length;
+      if(n){foldMsg("پوشهٔ «"+x.name+"» "+fa(n)+" تراکنش دارد. اول آن‌ها را در دفتر به پوشهٔ دیگری ببر، یا فقط اسم پوشه را عوض کن.");return}
+      if(!del.classList.contains("armed")){del.classList.add("armed");del.textContent="مطمئنی؟";setTimeout(()=>{del.classList.remove("armed");del.textContent="حذف"},3000);return}
+      changeFolders(folders.filter(y=>y.id!==x.id),"پوشهٔ «"+x.name+"» حذف شد.");
+    };
+    r.append(inp,del);return r;
+  }));
+}
+async function changeFolders(next,done){
+  let ok=true;try{await saveFolders(next)}catch(e){ok=false}
+  renderFoldEdit();render();foldMsg(ok?done:"ذخیره نشد. دوباره امتحان کن.");return ok;
+}
+const clash=(nv,id)=>folders.some(x=>x.name===nv&&x.id!==id);
+function renameFolder(id,inp){
+  const nv=inp.value.trim(),old=folderName(id);
+  if(!nv||nv===old){inp.value=old;return}
+  if(clash(nv,id)){inp.value=old;foldMsg("پوشه‌ای به اسم «"+nv+"» از قبل هست.");return}
+  changeFolders(folders.map(x=>x.id===id?{id,name:nv}:x),"«"+old+"» شد «"+nv+"».");
+}
+const newFoldId=()=>"f"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+async function addFolder(){
+  const nv=$("newFold").value.trim();
+  if(!nv){foldMsg("اسم پوشه را بنویس.");return}
+  if(clash(nv)){foldMsg("پوشه‌ای به اسم «"+nv+"» از قبل هست.");return}
+  if(folders.length>=20){foldMsg("بیشتر از ۲۰ پوشه نمی‌شود.");return}
+  if(await changeFolders(folders.concat([{id:newFoldId(),name:nv}]),"پوشهٔ «"+nv+"» اضافه شد."))$("newFold").value="";
+}
+$("addFold").onclick=addFolder;
+$("newFold").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();addFolder()}});
+// A file's folders are matched to ours by name; its entries get our ids. Returns the folder list to keep.
+function matchFolders(items,theirs,fresh){
+  if(!theirs)return folders;
+  const map={},base=fresh?[]:folders.slice();
+  theirs.forEach(x=>{
+    const same=base.find(y=>y.name===x.name);
+    if(same){map[x.id]=same.id;return}
+    const id=base.some(y=>y.id===x.id)?newFoldId():x.id;map[x.id]=id;base.push({id,name:x.name.trim().slice(0,30)});
+  });
+  items.forEach(t=>{t.f=map[t.f]||map[theirs[0].id]});
+  return base;
+}
+
 /* ---------- form ---------- */
 function setType(t){
   type=t;cat=catsOf(t)[0];
@@ -575,11 +684,11 @@ $("tOut").onclick=()=>setType("out");$("tIn").onclick=()=>setType("in");
 $("save").onclick=async()=>{
   const amount=amountValue();const date=getDateISO();
   if(!amount){$("msg").textContent="مبلغ را وارد کنید.";return}
-  const t={id:"t"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),type,amount,cat,note:$("note").value.trim(),date,created:Date.now()};
+  const t={id:"t"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),type,amount,cat,f:fold,note:$("note").value.trim(),date,created:Date.now()};
   $("save").disabled=true;
   try{
     await addTx(t);
-    $("msg").textContent=(type==="out"?"هزینه":"درآمد")+" "+fa(amount)+" تومان ثبت شد.";
+    $("msg").textContent=(type==="out"?"هزینه":"درآمد")+" "+fa(amount)+" تومان در پوشهٔ «"+folderName(t.f)+"» ثبت شد.";
     $("amount").value="";$("note").value="";$("words").textContent="";
     const p=jParts(date);if(p.y!==view.y||p.m!==view.m){view={y:p.y,m:p.m};render()}
   }catch(e){$("msg").textContent="ثبت نشد. حافظهٔ گوشی را بررسی کنید و دوباره «ثبت» را بزنید.";$("save").disabled=false}
@@ -591,8 +700,10 @@ $("next").onclick=()=>{view=view.m===12?{y:view.y+1,m:1}:{y:view.y,m:view.m+1};r
 
 /* ---------- render ---------- */
 function render(){
+  renderFolders();
+  const mine=shown();
   $("monthname").textContent=MONTHS[view.m-1]+" "+fa(view.y).replace(/٬/g,"");
-  const inMonth=tx.filter(t=>{const p=jParts(t.date);return p.y===view.y&&p.m===view.m});
+  const inMonth=mine.filter(t=>{const p=jParts(t.date);return p.y===view.y&&p.m===view.m});
   const sum=(arr,ty)=>arr.filter(t=>t.type===ty).reduce((a,t)=>a+t.amount,0);
   const mi=sum(inMonth,"in"),mo=sum(inMonth,"out"),net=mi-mo;
   $("sIn").innerHTML=fa(mi)+"<small>تومان</small>";
@@ -600,16 +711,17 @@ function render(){
   $("sNet").innerHTML=(net<0?"−":"")+fa(Math.abs(net))+"<small>تومان</small>";
   $("sNet").className="big num "+(net<0?"c-out":"");
 
-  const td=todayISO(),tt=tx.filter(t=>t.date===td);
-  const all=sum(tx,"in")-sum(tx,"out");
-  $("todayline").innerHTML="<span>امروز: هزینه <b class='num c-out'>"+fa(sum(tt,"out"))+"</b>، درآمد <b class='num c-in'>"+fa(sum(tt,"in"))+"</b></span><span>ماندهٔ کل دفتر: <b class='num"+(all<0?" c-out":"")+"'>"+(all<0?"−":"")+fa(Math.abs(all))+"</b> تومان</span>";
+  ["sIn","sOut","sNet"].forEach(i=>$(i).style.setProperty("--n",$(i).firstChild.data.length));
+  const td=todayISO(),tt=mine.filter(t=>t.date===td);
+  const all=sum(mine,"in")-sum(mine,"out");
+  $("todayline").innerHTML="<span>امروز: هزینه <b class='num c-out'>"+fa(sum(tt,"out"))+"</b>، درآمد <b class='num c-in'>"+fa(sum(tt,"in"))+"</b></span><span>"+(cur?"ماندهٔ کل این پوشه":"ماندهٔ کل دفتر")+": <b class='num"+(all<0?" c-out":"")+"'>"+(all<0?"−":"")+fa(Math.abs(all))+"</b> تومان</span>";
 
   renderReport();
 
   const list=$("list");list.innerHTML="";
   if(!inMonth.length){
     const e=document.createElement("div");e.className="empty";
-    e.innerHTML=tx.length?"در "+MONTHS[view.m-1]+" هنوز چیزی ثبت نشده.":"دفتر خالی است.<br>اولین هزینه یا درآمد امروز را از فرم بالا ثبت کنید؛ مبلغ، دسته و یک توضیح کوتاه کافی است.";
+    e.innerHTML=tx.length?(cur?"در پوشهٔ «"+esc(folderName(cur))+"»، ":"در ")+MONTHS[view.m-1]+" هنوز چیزی ثبت نشده.":"دفتر خالی است.<br>اولین هزینه یا درآمد امروز را از فرم بالا ثبت کنید؛ مبلغ، دسته و یک توضیح کوتاه کافی است.";
     list.appendChild(e);return;
   }
   const days={};inMonth.forEach(t=>(days[t.date]=days[t.date]||[]).push(t));
@@ -624,11 +736,14 @@ function render(){
     box.appendChild(h);
     items.forEach(t=>{
       const r=document.createElement("div");r.className="tx";
-      r.innerHTML="<i class='dot "+(t.type==="in"?"in":"out")+"'></i><div class='txmain'><b></b><span></span></div><span class='amt num "+(t.type==="in"?"c-in":"c-out")+"'>"+(t.type==="in"?"+":"−")+fa(t.amount)+"</span><button class='del' aria-label='حذف'>✕</button>";
+      r.innerHTML="<i class='dot "+(t.type==="in"?"in":"out")+"'></i><div class='txmain'><b></b><div class='txsub'><i></i><span></span></div></div><span class='amt num "+(t.type==="in"?"c-in":"c-out")+"'>"+(t.type==="in"?"+":"−")+fa(t.amount)+"</span><button class='del' aria-label='حذف'>✕</button>";
       const sel=document.createElement("select");sel.setAttribute("aria-label","دسته");
       const lst=catsOf(t.type==="in"?"in":"out");fillSel(sel,lst.includes(t.cat)?lst:[t.cat].concat(lst),t.cat);
       sel.onchange=async()=>{try{await updateCat(t.id,sel.value)}catch(e){sel.value=t.cat;$("msg").textContent="دسته عوض نشد. دوباره امتحان کنید."}};
       r.querySelector("b").replaceWith(sel);
+      const fs=document.createElement("select");fs.setAttribute("aria-label","پوشه");fillOpts(fs,folders.map(x=>[x.id,x.name]),folderOf(t));
+      fs.onchange=async()=>{try{await moveTx(t.id,fs.value)}catch(e){fs.value=folderOf(t);$("msg").textContent="پوشه عوض نشد. دوباره امتحان کنید."}};
+      r.querySelector(".txsub i").replaceWith(fs);
       r.querySelector(".txmain span").textContent=t.note||"";
       const del=r.querySelector(".del");
       del.onclick=async()=>{
@@ -648,7 +763,7 @@ const tom=n=>fa(n)+" <small class='muted'>تومان</small>";
 const signed=n=>(n<0?"−":"")+fa(Math.abs(n));
 const kindOf=t=>t.type==="in"?"in":"out";
 function sumOf(arr,k){return arr.filter(t=>kindOf(t)===k).reduce((a,t)=>a+(+t.amount||0),0)}
-function txIn(y,m){return tx.filter(t=>{const p=jParts(t.date);return p.y===y&&(!m||p.m===m)})}
+function txIn(y,m,src){return (src||shown()).filter(t=>{const p=jParts(t.date);return p.y===y&&(!m||p.m===m)})}
 function stat(label,value,sub){return "<div class='stat'><small>"+label+"</small><b class='num'>"+value+"</b>"+(sub?"<small>"+sub+"</small>":"")+"</div>"}
 function catBars(arr,k,title){
   const by={};arr.filter(t=>kindOf(t)===k).forEach(t=>by[t.cat]=(by[t.cat]||0)+(+t.amount||0));
@@ -657,6 +772,16 @@ function catBars(arr,k,title){
   return "<div class='rsub'>"+title+"</div><div class='cats'>"+rows.map(([n,v])=>
     "<div class='cat'><span>"+esc(n)+"</span><div class='bar"+(k==="in"?" in":"")+"'><i style='width:"+(v/max*100)+"%'></i></div><span class='num'>"+fa(v)+"</span><span class='num muted'>٪"+fa(Math.round(v/total*100))+"</span></div>").join("")+"</div>";
 }
+const ofFolder=()=>cur?"، پوشهٔ "+folderName(cur):"";
+function folderTable(arr,title){
+  if(cur)return "";
+  const cell=(n,c)=>"<span class='fc num "+(n?c:"muted")+"'>"+(n?signed(n):"—")+"</span>";
+  return "<div class='rsub'>"+title+"</div><div class='ftab'><div><span class='fc fh'>پوشه</span><span class='fc fh'>هزینه</span><span class='fc fh'>درآمد</span><span class='fc fh'>مانده</span></div>"+
+    folders.map(x=>{const a=arr.filter(t=>folderOf(t)===x.id),i=sumOf(a,"in"),o=sumOf(a,"out");
+      return "<div><button type='button' class='fc' data-f='"+x.id+"'>"+esc(x.name)+"</button>"+cell(o,"c-out")+cell(i,"c-in")+cell(i-o,i-o<0?"c-out":"")+"</div>"}).join("")+
+    "</div><p class='hint'>برای گزارش جدای هر پوشه، روی اسمش بزن.</p>";
+}
+$("repBody").addEventListener("click",e=>{const b=e.target.closest("[data-f]");if(b)openFolder(b.dataset.f)});
 function daysPassed(y,m){
   const t=jParts(todayISO());
   if(y<t.y||(y===t.y&&m<t.m)) return monLen(y,m);
@@ -665,7 +790,7 @@ function daysPassed(y,m){
 }
 function monthReport(){
   const {y,m}=view,arr=txIn(y,m),mi=sumOf(arr,"in"),mo=sumOf(arr,"out");
-  $("repTitle").textContent="گزارش "+MONTHS[m-1]+" "+faDigits(y);
+  $("repTitle").textContent="گزارش "+MONTHS[m-1]+" "+faDigits(y)+ofFolder();
   if(!arr.length) return "<div class='empty'>در "+MONTHS[m-1]+" "+faDigits(y)+" تراکنشی ثبت نشده.</div>";
   const prev=m===1?{y:y-1,m:12}:{y,m:m-1},pa=txIn(prev.y,prev.m),po=sumOf(pa,"out"),pi=sumOf(pa,"in");
   const dp=daysPassed(y,m),avg=dp?mo/dp:0;
@@ -679,11 +804,11 @@ function monthReport(){
     stat("میانگین هزینهٔ روزانه",tom(avg),dp?"در "+faDigits(dp)+" روز":"")+
     stat("تعداد تراکنش",fa(arr.length),fa(arr.filter(t=>kindOf(t)==="out").length)+" هزینه، "+fa(arr.filter(t=>kindOf(t)==="in").length)+" درآمد")+
     stat("بزرگ‌ترین هزینه",big?tom(big.amount):"—",big?esc(big.cat)+"، "+fmtDay(big.date):"")+
-    "</div>"+catBars(arr,"out","هزینه به تفکیک دسته")+catBars(arr,"in","درآمد به تفکیک دسته");
+    "</div>"+folderTable(arr,"به تفکیک پوشه")+catBars(arr,"out","هزینه به تفکیک دسته")+catBars(arr,"in","درآمد به تفکیک دسته");
 }
 function yearReport(){
   const y=view.y,arr=txIn(y),yi=sumOf(arr,"in"),yo=sumOf(arr,"out");
-  $("repTitle").textContent="گزارش سال "+faDigits(y);$("yName").textContent=faDigits(y);
+  $("repTitle").textContent="گزارش سال "+faDigits(y)+ofFolder();$("yName").textContent=faDigits(y);
   if(!arr.length) return "<div class='empty'>در سال "+faDigits(y)+" تراکنشی ثبت نشده.</div>";
   const t=jParts(todayISO()),months=y<t.y?12:y===t.y?t.m:0;
   const per=MONTHS.map((n,i)=>{const a=arr.filter(x=>jParts(x.date).m===i+1);return {n,i:sumOf(a,"in"),o:sumOf(a,"out"),c:a.length}});
@@ -698,7 +823,7 @@ function yearReport(){
     stat("بهترین ماه",best?best.n:"—",best?"مانده "+signed(best.i-best.o)+" تومان":"")+
     "</div><div class='rsub'>ماه به ماه</div><div class='legend'><span><i style='background:var(--in)'></i>درآمد</span><span><i style='background:var(--out)'></i>هزینه</span><span>عدد سمت چپ: مانده</span></div><div>"+
     per.map((p,i)=>"<div class='mrow"+(y===t.y&&i+1===t.m?" cur":"")+"'><span>"+p.n+"</span><div class='mbars'><div class='bar in'><i style='width:"+(p.i/max*100)+"%'></i></div><div class='bar'><i style='width:"+(p.o/max*100)+"%'></i></div></div><span class='mnet num "+(p.i-p.o<0?"c-out":p.c?"c-in":"muted")+"'>"+(p.c?signed(p.i-p.o):"—")+"</span></div>").join("")+
-    "</div>"+catBars(arr,"out","هزینهٔ سال به تفکیک دسته")+catBars(arr,"in","درآمد سال به تفکیک دسته");
+    "</div>"+folderTable(arr,"سال به تفکیک پوشه")+catBars(arr,"out","هزینهٔ سال به تفکیک دسته")+catBars(arr,"in","درآمد سال به تفکیک دسته");
 }
 function renderReport(){
   $("rMonth").setAttribute("aria-pressed",repMode==="month");$("rYear").setAttribute("aria-pressed",repMode==="year");
@@ -712,11 +837,11 @@ $("yNext").onclick=()=>{view={y:view.y+1,m:view.m};render()};
 
 /* ---------- CSV ---------- */
 $("csv").onclick=()=>{
-  const rows=[["تاریخ شمسی","تاریخ میلادی","نوع","دسته","مبلغ (تومان)","توضیح"]];
-  [...tx].sort((a,b)=>a.date<b.date?-1:1).forEach(t=>{const p=jParts(t.date);
-    rows.push([p.y+"/"+pad(p.m)+"/"+pad(p.d),t.date,t.type==="in"?"درآمد":"هزینه",t.cat,t.amount,t.note||""])});
+  const rows=[["تاریخ شمسی","تاریخ میلادی","نوع","دسته","مبلغ (تومان)","توضیح","پوشه"]];
+  [...shown()].sort((a,b)=>a.date<b.date?-1:1).forEach(t=>{const p=jParts(t.date);
+    rows.push([p.y+"/"+pad(p.m)+"/"+pad(p.d),t.date,t.type==="in"?"درآمد":"هزینه",t.cat,t.amount,t.note||"",folderName(folderOf(t))])});
   const csv="\ufeff"+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(",")).join("\n");
-  pendingKind="csv";app.exportFile("mahoura-"+stamp()+".csv","text/csv",csv);
+  pendingKind="csv";app.exportFile("mahoura-"+(cur?folderName(cur).replace(/[^\p{L}\p{N}]+/gu,"_")+"-":"")+stamp()+".csv","text/csv",csv);
 };
 
 /* ---------- backup, restore, reset ---------- */
@@ -728,7 +853,7 @@ function showLast(){let d=null;try{d=app.load("last-backup")}catch(e){}
 $("bkSave").onclick=()=>{
   if(locked){bkMsg("اطلاعات خوانده نشده، پس پشتیبان گرفته نمی‌شود.");return}
   pendingKind="backup";bkMsg("");
-  app.exportFile("mahoura-backup-"+stamp()+".json","application/json",JSON.stringify({app:"mahoura-hesabdari",v:1,made:todayISO(),tx,outCats,inCats}));
+  app.exportFile("mahoura-backup-"+stamp()+".json","application/json",JSON.stringify({app:"mahoura-hesabdari",v:1,made:todayISO(),tx,outCats,inCats,folders}));
 };
 $("bkOpen").onclick=()=>{bkMsg("");app.chooseFile()};
 function parseCSV(text){
@@ -743,23 +868,27 @@ function parseCSV(text){
 const keyOf=t=>[t.date,t.type,t.amount,t.cat,t.note].join("\u0001");
 function importText(text){
   text=text.replace(/^\ufeff/,"");
-  let items=[],bad=0,o=null,n=null;
+  let items=[],bad=0,o=null,n=null,fl=null;
   if(/^\s*\{/.test(text)){
     let d;try{d=JSON.parse(text)}catch(e){return "این فایل پشتیبان سالم نیست."}
     if(!d||d.app!=="mahoura-hesabdari"||!Array.isArray(d.tx)) return "این فایل، پشتیبان حسابداری ماهورا نیست.";
     d.tx.forEach(x=>{const t=cleanTx(x);t?items.push(t):bad++});
-    if(goodList(d.outCats))o=d.outCats;if(goodList(d.inCats))n=d.inCats;
+    if(goodList(d.outCats))o=d.outCats;if(goodList(d.inCats))n=d.inCats;if(goodFolders(d.folders))fl=d.folders;
   }else{
+    const names=[];
     const rows=parseCSV(text);
     if(!rows.length||rows[0][0]!=="تاریخ شمسی"||rows[0][1]!=="تاریخ میلادی") return "این فایل شناخته نشد. فایل پشتیبان یا «خروجی اکسل» دفتر را انتخاب کن.";
     rows.slice(1).forEach((r,i)=>{if(r.length<5)return;
-      const t=cleanTx({date:r[1],type:r[2]==="درآمد"?"in":r[2]==="هزینه"?"out":"",cat:r[3],amount:r[4],note:r[5],created:i+1});t?items.push(t):bad++});
+      const t=cleanTx({date:r[1],type:r[2]==="درآمد"?"in":r[2]==="هزینه"?"out":"",cat:r[3],amount:r[4],note:r[5],created:i+1});if(!t){bad++;return}
+      const nm=(r[6]||"").trim().slice(0,30);if(nm){if(!names.includes(nm))names.push(nm);t.f="n"+names.indexOf(nm)}items.push(t)});
+    if(names.length)fl=names.map((name,i)=>({id:"n"+i,name}));
   }
   if(!items.length&&!o) return "در این فایل تراکنشی پیدا نشد.";
   // Entries already in the ledger are skipped: by id, and otherwise one for one by content
   const ids=new Set(tx.map(t=>t.id)),left={};
   const twin=new Set(items.filter(t=>ids.has(t.id)).map(t=>t.id));
   tx.forEach(t=>{if(!twin.has(t.id)){const k=keyOf(t);left[k]=(left[k]||0)+1}});
+  const nextFolders=matchFolders(items,fl,!tx.length&&/^\s*\{/.test(text));
   const fresh=[];
   items.forEach(t=>{if(ids.has(t.id))return;const k=keyOf(t);if(left[k]){left[k]--;return}ids.add(t.id);fresh.push(t)});
   const plus=(base,more)=>base.concat(more.filter((x,i)=>!base.includes(x)&&more.indexOf(x)===i));
@@ -767,7 +896,7 @@ function importText(text){
   const no=plus(o?(empty?o:plus(outCats,o)):outCats,cats("out")),ni=plus(n?(empty?n:plus(inCats,n)):inCats,cats("in"));
   const was=locked;
   if(was){let raw=null;try{raw=app.load("ledger")}catch(e){}if(raw&&!app.save("damaged",raw))return "بازیابی انجام نشد. حافظهٔ گوشی را بررسی کن.";locked=false}
-  try{commit(tx.concat(fresh),no,ni)}catch(e){locked=was;return "بازیابی ذخیره نشد. حافظهٔ گوشی را بررسی کن."}
+  try{commit(tx.concat(fresh),no,ni,nextFolders)}catch(e){locked=was;return "بازیابی ذخیره نشد. حافظهٔ گوشی را بررسی کن."}
   if(was)setStatus(app.statusText());
   if(fresh.length){const p=jParts(fresh.map(t=>t.date).sort().pop());view={y:p.y,m:p.m}}
   afterCatsChange();showUndo();
@@ -781,12 +910,12 @@ $("rsNo").onclick=closeReset;
 $("rsYes").onclick=()=>{
   closeReset();
   if(locked){bkMsg("اطلاعات خوانده نشده، پس بازنشانی انجام نمی‌شود.");return}
-  try{if(tx.length)put("before-reset",{tx,outCats,inCats});commit([],[...DEF_OUT],[...DEF_IN])}
+  try{if(tx.length)put("before-reset",{tx,outCats,inCats,folders});commit([],[...DEF_OUT],[...DEF_IN],DEF_FOLD.slice())}
   catch(e){bkMsg("بازنشانی انجام نشد و چیزی پاک نشد.");return}
   view=jParts(todayISO());cat=catsOf(type)[0];afterCatsChange();showUndo();bkMsg("برنامه بازنشانی شد.");
 };
 $("rsUndo").onclick=()=>{
-  try{const d=JSON.parse(app.load("before-reset"));commit(d.tx,d.outCats,d.inCats)}catch(e){bkMsg("برگرداندن انجام نشد.");return}
+  try{const d=JSON.parse(app.load("before-reset"));commit(d.tx,d.outCats,d.inCats,goodFolders(d.folders)?d.folders:null)}catch(e){bkMsg("برگرداندن انجام نشد.");return}
   app.remove("before-reset");afterCatsChange();showUndo();bkMsg("اطلاعات قبلی برگشت.");
 };
 const NOTICES={"save-failed":"فایل ذخیره نشد. جای دیگری را انتخاب کن.","open-failed":"فایل باز نشد. دوباره انتخابش کن.","no-picker":"این گوشی برنامهٔ مدیریت فایل ندارد. برنامهٔ Files را نصب یا فعال کن.","cancelled":""};
