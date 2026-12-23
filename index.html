@@ -30,6 +30,13 @@
 :root[data-theme="dark"]{
   --paper:#111715; --sheet:#18201d; --ink:#e8efeb; --muted:#a3b1aa; --rule:#2a3531;
   --accent:#5cc2b3; --accent-soft:#1b332f; --in:#5fcf8b; --in-soft:#183224; --out:#f08c76; --out-soft:#3a201a; color-scheme:dark}
+/* The person's own choice (data-look) wins over the phone's setting */
+:root[data-look="light"]{
+  --paper:#f2f5f1; --sheet:#ffffff; --ink:#18231f; --muted:#56645e; --rule:#d9e1dc;
+  --accent:#0e5a52; --accent-soft:#dcebe7; --in:#1f7a45; --in-soft:#e1f2e7; --out:#b0412e; --out-soft:#f7e4df; color-scheme:light}
+:root[data-look="dark"]{
+  --paper:#111715; --sheet:#18201d; --ink:#e8efeb; --muted:#a3b1aa; --rule:#2a3531;
+  --accent:#5cc2b3; --accent-soft:#1b332f; --in:#5fcf8b; --in-soft:#183224; --out:#f08c76; --out-soft:#3a201a; color-scheme:dark}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.85;
@@ -43,6 +50,26 @@ button{cursor:pointer}
 h1,h2{font-family:var(--font);margin:0;line-height:1.4}
 [hidden]{display:none!important}
 </style>
+<script>
+/* Light or dark, set before the first paint. "auto" follows the phone. */
+(function(){
+  var app=window.AndroidApp,mode="auto",root=document.documentElement,PAPER={light:"#f2f5f1",dark:"#111715"};
+  function good(m){return m==="light"||m==="dark"?m:"auto"}
+  function paint(){
+    var look=mode;
+    if(look==="auto"&&app&&app.systemDark)look=app.systemDark()?"dark":"light";
+    if(look==="auto")root.removeAttribute("data-look");else root.setAttribute("data-look",look);
+    document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=PAPER[mode==="auto"?(/dark/.test(m.media)?"dark":"light"):mode]});
+    if(app&&app.setLook)app.setLook(mode);
+  }
+  try{mode=good(app?app.load("look"):localStorage.getItem("mahoura-look"))}catch(e){}
+  paint();
+  window.look={get:function(){return mode},set:function(m){
+    mode=good(m);paint();
+    try{if(app)app.save("look",mode);else localStorage.setItem("mahoura-look",mode)}catch(e){}
+  }};
+})();
+</script>
 </head>
 <body>
 <style>
@@ -130,6 +157,12 @@ header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;
 h1{font-weight:800;font-size:26px;color:var(--accent)}
 .today{color:var(--muted);font-size:15px}
 .status{font-size:13px;color:var(--muted)}
+.headside{display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:0}
+@media (max-width:480px){.headside{width:100%;flex-direction:row;align-items:center;justify-content:space-between;gap:12px}.headside .look{flex:none}}
+.look{display:flex;background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:3px;gap:2px}
+.look button{border:0;background:none;border-radius:7px;min-width:44px;min-height:40px;padding:4px 10px;font-size:14px;font-weight:700;color:var(--muted);display:flex;align-items:center;justify-content:center}
+.look button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
+.look svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .monthbar{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:6px}
 .monthbar button{background:none;border:0;padding:6px 16px;border-radius:7px;font-size:22px;line-height:1;color:var(--accent);min-height:44px}
 .monthbar button:hover{background:var(--accent-soft)}
@@ -149,8 +182,22 @@ h1{font-weight:800;font-size:26px;color:var(--accent)}
       <h1>حسابداری ماهورا</h1>
       <div class="today" id="today"></div>
     </div>
-    <div class="status" id="status">در حال آماده‌سازی…</div>
+    <div class="headside">
+      <div class="look" id="look" role="group" aria-label="ظاهر برنامه">
+        <button type="button" data-v="light" aria-label="روشن" title="روشن"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M18.7 5.3l-1.5 1.5M6.8 17.2l-1.5 1.5"/></svg></button>
+        <button type="button" data-v="dark" aria-label="تیره" title="تیره"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7z"/></svg></button>
+        <button type="button" data-v="auto" title="مثل تنظیم گوشی">خودکار</button>
+      </div>
+      <div class="status" id="status">در حال آماده‌سازی…</div>
+    </div>
   </header>
+<script>
+(function(){
+  var all=document.querySelectorAll("#look button");
+  function mark(){all.forEach(function(b){b.setAttribute("aria-pressed",b.dataset.v===look.get())})}
+  all.forEach(function(b){b.onclick=function(){look.set(b.dataset.v);mark()}});mark();
+})();
+</script>
 
   <div class="monthbar">
     <button id="prev" aria-label="ماه قبل">›</button>
