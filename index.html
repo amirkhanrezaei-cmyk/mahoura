@@ -387,14 +387,15 @@ input#amount{font-weight:800;font-size:21px;direction:ltr;text-align:right}
 .bkbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .bkbtns .ghost{font-weight:700;color:var(--accent);min-height:48px}
 .bkbtns .ghost.main{background:var(--accent);color:var(--sheet);border-color:var(--accent)}
-.resetrow{border-top:1px dashed var(--rule);padding-top:12px;display:flex;flex-direction:column;gap:8px}
 .danger{border:1px solid var(--out);background:none;color:var(--out);border-radius:8px;font-weight:700;min-height:48px;padding:8px 14px}
 .danger.fill{background:var(--out);color:var(--sheet)}
 .confirm{background:var(--out-soft);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.twice{margin:6px 0}
+.confirm .danger.fill{background:var(--out)}
 .confirm p{margin:0;font-size:15px}
 </style>
-  <section class="card" id="backup" aria-label="پشتیبان‌گیری و بازنشانی">
-    <h2>پشتیبان‌گیری و بازنشانی</h2>
+  <section class="card" id="backup" aria-label="پشتیبان‌گیری">
+    <h2>پشتیبان‌گیری</h2>
     <p class="hint">اطلاعات فقط داخل همین گوشی است. اگر آیکون برنامه را از گوشی پاک کنی، داده‌های Safari را پاک کنی یا گوشی گم شود، فقط فایل پشتیبان می‌تواند آن را برگرداند.</p>
     <div class="bkbtns">
       <button type="button" class="ghost main" id="bkSave">گرفتن پشتیبان</button>
@@ -402,14 +403,7 @@ input#amount{font-weight:800;font-size:21px;direction:ltr;text-align:right}
     </div>
     <div class="hint" id="bkLast"></div>
     <div class="msg" id="bkMsg" role="status"></div>
-    <div class="resetrow">
-      <button type="button" class="danger" id="rsAsk">بازنشانی برنامه</button>
-      <div class="confirm" id="rsBox" hidden>
-        <p>همهٔ تراکنش‌ها پاک می‌شوند و دسته‌ها به حالت اول برمی‌گردند. اول یک پشتیبان بگیر.</p>
-        <div class="bkbtns"><button type="button" class="danger fill" id="rsYes">بله، پاک کن</button><button type="button" class="ghost" id="rsNo">انصراف</button></div>
-      </div>
-      <button type="button" class="ghost" id="rsUndo" hidden>برگرداندن اطلاعات قبل از بازنشانی</button>
-    </div>
+    <button type="button" class="ghost" id="rsUndo" hidden>برگرداندن اطلاعات پاک‌شده</button>
   </section>
 </div>
 
@@ -510,6 +504,25 @@ async function moveTx(id,f){commit(tx.map(t=>t.id===id?Object.assign({},t,{f}):t
 async function saveFolders(next){commit(tx,null,null,next)}
 async function removeTx(id){commit(tx.filter(t=>t.id!==id));render()}
 
+/* ---------- deleting asks twice ---------- */
+function askTwice(row,text,go){
+  const open=row.nextElementSibling&&row.nextElementSibling.classList.contains("twice");
+  document.querySelectorAll(".twice").forEach(x=>x.remove());
+  if(open)return;
+  const box=document.createElement("div"),p=document.createElement("p"),bs=document.createElement("div"),yes=document.createElement("button"),no=document.createElement("button");
+  box.className="confirm twice";box.setAttribute("role","group");box.setAttribute("aria-label","تأیید حذف");bs.className="bkbtns";p.setAttribute("role","status");
+  yes.type=no.type="button";yes.className="danger";no.className="ghost";no.textContent="انصراف";
+  p.textContent=text;yes.textContent="بله";bs.append(yes,no);box.append(p,bs);
+  no.onclick=()=>box.remove();
+  // The second "yes" sits where "cancel" was, so a double tap cannot pass both questions
+  yes.onclick=()=>{
+    p.style.minHeight=p.offsetHeight+"px"; // the buttons stay put
+    p.textContent="برای بار دوم: مطمئنی؟";yes.textContent="بله، حذف کن";yes.classList.add("fill");bs.append(yes);no.focus();
+    yes.onclick=()=>{box.remove();go()};
+  };
+  row.after(box);no.focus();
+}
+
 /* ---------- categories ---------- */
 const withList=l=>type==="in"?[tx,outCats,l]:[tx,l,inCats];
 function afterCatsChange(){
@@ -530,8 +543,7 @@ function renderCatEdit(){
     const del=document.createElement("button");del.type="button";del.className="catdel";del.textContent="حذف";
     del.disabled=list.length<2;
     del.onclick=()=>{
-      if(!del.classList.contains("armed")){del.classList.add("armed");del.textContent="مطمئنی؟";setTimeout(()=>{del.classList.remove("armed");del.textContent="حذف"},3000);return}
-      deleteCat(name);
+      askTwice(r,"دستهٔ «"+name+"» حذف شود؟",()=>deleteCat(name));
     };
     r.appendChild(inp);r.appendChild(del);rows.appendChild(r);
   });
@@ -599,8 +611,7 @@ function renderFoldEdit(){
     del.onclick=()=>{
       const n=tx.filter(t=>folderOf(t)===x.id).length;
       if(n){foldMsg("پوشهٔ «"+x.name+"» "+fa(n)+" تراکنش دارد. اول آن‌ها را در دفتر به پوشهٔ دیگری ببر، یا فقط اسم پوشه را عوض کن.");return}
-      if(!del.classList.contains("armed")){del.classList.add("armed");del.textContent="مطمئنی؟";setTimeout(()=>{del.classList.remove("armed");del.textContent="حذف"},3000);return}
-      changeFolders(folders.filter(y=>y.id!==x.id),"پوشهٔ «"+x.name+"» حذف شد.");
+      askTwice(r,"پوشهٔ «"+x.name+"» حذف شود؟",()=>changeFolders(folders.filter(y=>y.id!==x.id),"پوشهٔ «"+x.name+"» حذف شد."));
     };
     r.append(inp,del);return r;
   }));
@@ -688,8 +699,8 @@ $("save").onclick=async()=>{
   $("save").disabled=true;
   try{
     await addTx(t);
-    $("msg").textContent=(type==="out"?"هزینه":"درآمد")+" "+fa(amount)+" تومان در پوشهٔ «"+folderName(t.f)+"» ثبت شد.";
-    $("amount").value="";$("note").value="";$("words").textContent="";
+    $("msg").textContent=(type==="out"?"هزینه":"درآمد")+" "+fa(amount)+" تومان در پوشهٔ «"+folderName(t.f)+"» "+(date===todayISO()?"":"برای "+fmtDay(date)+" ")+"ثبت شد.";
+    $("amount").value="";$("note").value="";$("words").textContent="";setDateISO(todayISO());
     const p=jParts(date);if(p.y!==view.y||p.m!==view.m){view={y:p.y,m:p.m};render()}
   }catch(e){$("msg").textContent="ثبت نشد. حافظهٔ گوشی را بررسی کنید و دوباره «ثبت» را بزنید.";$("save").disabled=false}
 };
@@ -746,10 +757,8 @@ function render(){
       r.querySelector(".txsub i").replaceWith(fs);
       r.querySelector(".txmain span").textContent=t.note||"";
       const del=r.querySelector(".del");
-      del.onclick=async()=>{
-        if(!del.classList.contains("armed")){del.classList.add("armed");del.textContent="حذف؟";setTimeout(()=>{del.classList.remove("armed");del.textContent="✕"},3000);return}
-        try{await removeTx(t.id)}catch(e){$("msg").textContent="حذف نشد. دوباره تلاش کنید."}
-      };
+      del.onclick=()=>askTwice(r,(t.type==="in"?"درآمد ":"هزینهٔ ")+fa(t.amount)+" تومان، "+t.cat+(t.note?" ("+t.note+")":"")+" حذف شود؟",
+        async()=>{try{await removeTx(t.id)}catch(e){$("msg").textContent="حذف نشد. دوباره تلاش کنید."}});
       box.appendChild(r);
     });
     list.appendChild(box);
@@ -904,16 +913,6 @@ function importText(text){
   return fa(fresh.length)+" تراکنش اضافه شد."+(same?" "+fa(same)+" مورد از قبل در دفتر بود.":"")+(bad?" "+fa(bad)+" ردیف ناقص کنار گذاشته شد.":"");
 }
 function showUndo(){let has=false;try{has=!!app.load("before-reset")}catch(e){}$("rsUndo").hidden=!has||tx.length>0}
-$("rsAsk").onclick=()=>{$("rsBox").hidden=false;$("rsAsk").hidden=true};
-function closeReset(){$("rsBox").hidden=true;$("rsAsk").hidden=false}
-$("rsNo").onclick=closeReset;
-$("rsYes").onclick=()=>{
-  closeReset();
-  if(locked){bkMsg("اطلاعات خوانده نشده، پس بازنشانی انجام نمی‌شود.");return}
-  try{if(tx.length)put("before-reset",{tx,outCats,inCats,folders});commit([],[...DEF_OUT],[...DEF_IN],DEF_FOLD.slice())}
-  catch(e){bkMsg("بازنشانی انجام نشد و چیزی پاک نشد.");return}
-  view=jParts(todayISO());cat=catsOf(type)[0];afterCatsChange();showUndo();bkMsg("برنامه بازنشانی شد.");
-};
 $("rsUndo").onclick=()=>{
   try{const d=JSON.parse(app.load("before-reset"));commit(d.tx,d.outCats,d.inCats,goodFolders(d.folders)?d.folders:null)}catch(e){bkMsg("برگرداندن انجام نشد.");return}
   app.remove("before-reset");afterCatsChange();showUndo();bkMsg("اطلاعات قبلی برگشت.");
