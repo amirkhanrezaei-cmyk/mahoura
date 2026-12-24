@@ -171,13 +171,16 @@ h1{font-weight:800;font-size:26px;color:var(--accent)}
 .folders .catedit{margin-top:4px}
 .txsub{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;min-width:0}
 .txmain .txsub select{font-size:13px;color:var(--accent);min-height:30px}
-.ftab{display:grid;grid-template-columns:minmax(4.5em,1fr) repeat(3,auto);gap:0 14px;font-size:14px}
-.ftab>*{display:contents}
-.ftab .fc{padding:7px 0;border-bottom:1px dashed var(--rule);display:flex;align-items:center;min-width:0;overflow-wrap:anywhere}
-.ftab .num{white-space:nowrap}
-@media (max-width:480px){.ftab{grid-template-columns:minmax(4.5em,1fr) repeat(2,auto);gap:0 18px}.ftab>*>:nth-child(4){display:none}}
-.ftab .fh{font-size:13px;color:var(--muted)}
-.ftab button.fc{border-width:0 0 1px;background:none;color:var(--accent);font-weight:700;text-align:right;min-height:44px}
+.fcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:8px}
+.fcard{background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;text-align:right;align-items:baseline}
+.fcard:hover{border-color:var(--accent)}
+.fcard b{font-size:18px;color:var(--accent);overflow-wrap:anywhere}
+.fcard .fnet{font-size:18px;font-weight:800;white-space:nowrap}
+.fcard small{font-size:14px;color:var(--muted);white-space:nowrap}
+.fcard .fsub{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:0 16px}
+.fsec{border-top:1px solid var(--rule);padding-top:12px;display:flex;flex-direction:column;gap:10px}
+.fsec:first-child{border-top:0;padding-top:0}
+.fsec h3{margin:0;font-size:18px;font-weight:800;color:var(--accent)}
 .monthbar{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:6px}
 .monthbar button{background:none;border:0;padding:6px 16px;border-radius:7px;font-size:22px;line-height:1;color:var(--accent);min-height:44px}
 .monthbar button:hover{background:var(--accent-soft)}
@@ -233,7 +236,8 @@ h1{font-weight:800;font-size:26px;color:var(--accent)}
     </div>
   </section>
 
-  <section class="summary" aria-label="خلاصهٔ ماه">
+  <section class="fcards" id="fcards" aria-label="خلاصهٔ ماه هر پوشه" hidden></section>
+  <section class="summary" id="summary" aria-label="خلاصهٔ ماه">
     <div><span class="lbl">درآمد ماه</span><span class="big num c-in" id="sIn">۰</span></div>
     <div><span class="lbl">هزینهٔ ماه</span><span class="big num c-out" id="sOut">۰</span></div>
     <div><span class="lbl">ماندهٔ ماه</span><span class="big num" id="sNet">۰</span></div>
@@ -300,6 +304,7 @@ input#amount{font-weight:800;font-size:21px;direction:ltr;text-align:right}
     <div>
       <div class="chiphead"><span class="lbl">پوشه (این مال کیست؟)</span></div>
       <div class="chips" id="foldChips"></div>
+      <p class="hint c-out" id="foldHint" style="margin-top:6px">یک پوشه انتخاب کن تا دکمهٔ ثبت روشن شود.</p>
     </div>
     <div>
       <div class="chiphead"><span class="lbl">دسته</span><button type="button" class="link" id="catToggle" aria-expanded="false" aria-controls="catEdit">ویرایش دسته‌ها</button></div>
@@ -419,7 +424,7 @@ let outCats=[...DEF_OUT], inCats=[...DEF_IN];
 const catsOf=t=>t==="in"?inCats:outCats;
 /* Folders. An entry made before folders existed has no "f" and belongs to the first one. */
 const DEF_FOLD=[["f1","امیر"],["f2","ماهورا"],["f3","پریسا"],["f4","مامان"],["f5","خانه"]].map(([id,name])=>({id,name}));
-let folders=DEF_FOLD.slice(), cur=null, fold=folders[0].id;
+let folders=DEF_FOLD.slice(), cur=null, fold=null;
 const goodFolders=a=>Array.isArray(a)&&a.length>0&&a.every(x=>x&&typeof x.id==="string"&&/^[a-z0-9]{1,24}$/.test(x.id)&&typeof x.name==="string"&&x.name.trim())&&new Set(a.map(x=>x.id)).size===a.length;
 const folderOf=t=>folders.some(x=>x.id===t.f)?t.f:folders[0].id;
 const folderName=id=>(folders.find(x=>x.id===id)||folders[0]).name;
@@ -591,17 +596,19 @@ $("catToggle").onclick=()=>{
 /* ---------- folders ---------- */
 function foldMsg(t){$("foldMsg").textContent=t}
 function chipOf(name,on,go){const b=document.createElement("button");b.type="button";b.className="chip";b.textContent=name;b.setAttribute("aria-pressed",on);b.onclick=go;return b}
-function openFolder(id){cur=id;if(id)fold=id;render()}
+const canSave=()=>!!(amountValue()&&fold);
+function openFolder(id){cur=id;fold=id;render();$("save").disabled=!canSave()}
 function renderFolders(){
   if(!folders.some(x=>x.id===cur))cur=null;
-  if(!folders.some(x=>x.id===fold))fold=folders[0].id;
+  if(!folders.some(x=>x.id===fold))fold=cur;
   const bar=$("fbar"),open=!$("foldEdit").hidden;
   bar.replaceChildren(chipOf("همه",!cur,()=>openFolder(null)),...folders.map(x=>chipOf(x.name,cur===x.id,()=>openFolder(x.id))));
   const e=document.createElement("button");e.type="button";e.className="link";e.id="foldToggle";e.textContent=open?"بستن":"ویرایش پوشه‌ها";
   e.setAttribute("aria-expanded",open);e.setAttribute("aria-controls","foldEdit");
   e.onclick=()=>{$("foldEdit").hidden=open;foldMsg("");renderFoldEdit();renderFolders()};
   bar.appendChild(e);
-  $("foldChips").replaceChildren(...folders.map(x=>chipOf(x.name,fold===x.id,()=>{fold=x.id;renderFolders()})));
+  $("foldChips").replaceChildren(...folders.map(x=>chipOf(x.name,fold===x.id,()=>{fold=x.id;renderFolders();$("save").disabled=!canSave()})));
+  $("foldHint").hidden=!!fold;
   $("csv").textContent=cur?"خروجی اکسل این پوشه":"خروجی اکسل (CSV)";
 }
 function renderFoldEdit(){
@@ -673,7 +680,7 @@ $("amount").addEventListener("input",()=>{
   const v=amountValue();
   $("amount").value=v?fa(v):"";
   $("words").textContent=words(v);
-  $("save").disabled=!v;
+  $("save").disabled=!canSave();
 });
 /* ---------- Jalali date picker ---------- */
 const faNum=n=>String(n).replace(/\d/g,d=>"۰۱۲۳۴۵۶۷۸۹"[d]);
@@ -699,12 +706,13 @@ $("tOut").onclick=()=>setType("out");$("tIn").onclick=()=>setType("in");
 $("save").onclick=async()=>{
   const amount=amountValue();const date=getDateISO();
   if(!amount){$("msg").textContent="مبلغ را وارد کنید.";return}
+  if(!fold)return;
   const t={id:"t"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),type,amount,cat,f:fold,note:$("note").value.trim(),date,created:Date.now()};
   $("save").disabled=true;
   try{
     await addTx(t);
     $("msg").textContent=(type==="out"?"هزینه":"درآمد")+" "+fa(amount)+" تومان در پوشهٔ «"+folderName(t.f)+"» "+(date===todayISO()?"":"برای "+fmtDay(date)+" ")+"ثبت شد.";
-    $("amount").value="";$("note").value="";$("words").textContent="";setDateISO(todayISO());
+    $("amount").value="";$("note").value="";$("words").textContent="";setDateISO(todayISO());fold=cur;renderFolders();
     const p=jParts(date);if(p.y!==view.y||p.m!==view.m){view={y:p.y,m:p.m};render()}
   }catch(e){$("msg").textContent="ثبت نشد. حافظهٔ گوشی را بررسی کنید و دوباره «ثبت» را بزنید.";$("save").disabled=false}
 };
@@ -727,6 +735,10 @@ function render(){
   $("sNet").className="big num "+(net<0?"c-out":"");
 
   ["sIn","sOut","sNet"].forEach(i=>$(i).style.setProperty("--n",$(i).firstChild.data.length));
+  $("summary").hidden=$("todayline").hidden=!cur;$("fcards").hidden=!!cur;
+  $("fcards").innerHTML=cur?"":folders.map(x=>{
+    const of=a=>a.filter(t=>folderOf(t)===x.id),m=of(inMonth),a=of(tx),i=sum(m,"in"),o=sum(m,"out"),rest=sum(a,"in")-sum(a,"out");
+    return "<button type='button' class='fcard' data-f='"+x.id+"'><b>"+esc(x.name)+"</b><span class='fnet num "+(i-o<0?"c-out":"")+"'><small>ماندهٔ ماه</small> "+signed(i-o)+"</span><span class='fsub'><small>درآمد <span class='num c-in'>"+fa(i)+"</span></small><small>هزینه <span class='num c-out'>"+fa(o)+"</span></small><small>ماندهٔ کل <span class='num"+(rest<0?" c-out":"")+"'>"+signed(rest)+"</span></small></span></button>"}).join("");
   const td=todayISO(),tt=mine.filter(t=>t.date===td);
   const all=sum(mine,"in")-sum(mine,"out");
   $("todayline").innerHTML="<span>امروز: هزینه <b class='num c-out'>"+fa(sum(tt,"out"))+"</b>، درآمد <b class='num c-in'>"+fa(sum(tt,"in"))+"</b></span><span>"+(cur?"ماندهٔ کل این پوشه":"ماندهٔ کل دفتر")+": <b class='num"+(all<0?" c-out":"")+"'>"+(all<0?"−":"")+fa(Math.abs(all))+"</b> تومان</span>";
@@ -747,7 +759,7 @@ function render(){
     const h=document.createElement("div");h.className="dayhead";
     h.innerHTML="<span></span><span class='num'></span>";
     h.children[0].textContent=(date===td?"امروز، ":"")+dayFa.format(new Date(date+"T12:00:00"));
-    h.children[1].textContent=[dOut?"هزینه "+fa(dOut):"",dIn?"درآمد "+fa(dIn):""].filter(Boolean).join("، ");
+    if(cur)h.children[1].textContent=[dOut?"هزینه "+fa(dOut):"",dIn?"درآمد "+fa(dIn):""].filter(Boolean).join("، ");
     box.appendChild(h);
     items.forEach(t=>{
       const r=document.createElement("div");r.className="tx";
@@ -785,15 +797,17 @@ function catBars(arr,k,title){
   return "<div class='rsub'>"+title+"</div><div class='cats'>"+rows.map(([n,v])=>
     "<div class='cat'><span>"+esc(n)+"</span><div class='bar"+(k==="in"?" in":"")+"'><i style='width:"+(v/max*100)+"%'></i></div><span class='num'>"+fa(v)+"</span><span class='num muted'>٪"+fa(Math.round(v/total*100))+"</span></div>").join("")+"</div>";
 }
-const ofFolder=()=>cur?"، پوشهٔ "+folderName(cur):"";
-function folderTable(arr,title){
-  if(cur)return "";
-  const cell=(n,c)=>"<span class='fc num "+(n?c:"muted")+"'>"+(n?signed(n):"—")+"</span>";
-  return "<div class='rsub'>"+title+"</div><div class='ftab'><div><span class='fc fh'>پوشه</span><span class='fc fh'>هزینه</span><span class='fc fh'>درآمد</span><span class='fc fh'>مانده</span></div>"+
-    folders.map(x=>{const a=arr.filter(t=>folderOf(t)===x.id),i=sumOf(a,"in"),o=sumOf(a,"out");
-      return "<div><button type='button' class='fc' data-f='"+x.id+"'>"+esc(x.name)+"</button>"+cell(o,"c-out")+cell(i,"c-in")+cell(i-o,i-o<0?"c-out":"")+"</div>"}).join("")+
-    "</div><p class='hint'>برای گزارش جدای هر پوشه، روی اسمش بزن.</p>";
+const ofFolder=()=>cur?"، پوشهٔ "+folderName(cur):"، هر پوشه جدا";
+// With no folder open: a separate report for each folder, one after the other
+function eachFolder(arr){
+  return folders.map(x=>{const a=arr.filter(t=>folderOf(t)===x.id);if(!a.length)return "";
+    const i=sumOf(a,"in"),o=sumOf(a,"out");
+    return "<div class='fsec'><h3>"+esc(x.name)+"</h3><div class='stats'>"+stat("درآمد",tom(i),"")+stat("هزینه",tom(o),"")+
+      stat("مانده",signed(i-o)+" <small class='muted'>تومان</small>","")+stat("تعداد تراکنش",fa(a.length),"")+"</div>"+
+      catBars(a,"out","هزینه به تفکیک دسته")+catBars(a,"in","درآمد به تفکیک دسته")+
+      "<button type='button' class='link' data-f='"+x.id+"'>گزارش کامل "+esc(x.name)+"</button></div>"}).join("");
 }
+$("fcards").addEventListener("click",e=>{const b=e.target.closest("[data-f]");if(b)openFolder(b.dataset.f)});
 $("repBody").addEventListener("click",e=>{const b=e.target.closest("[data-f]");if(b)openFolder(b.dataset.f)});
 function daysPassed(y,m){
   const t=jParts(todayISO());
@@ -805,6 +819,7 @@ function monthReport(){
   const {y,m}=view,arr=txIn(y,m),mi=sumOf(arr,"in"),mo=sumOf(arr,"out");
   $("repTitle").textContent="گزارش "+MONTHS[m-1]+" "+faDigits(y)+ofFolder();
   if(!arr.length) return "<div class='empty'>در "+MONTHS[m-1]+" "+faDigits(y)+" تراکنشی ثبت نشده.</div>";
+  if(!cur)return eachFolder(arr);
   const prev=m===1?{y:y-1,m:12}:{y,m:m-1},pa=txIn(prev.y,prev.m),po=sumOf(pa,"out"),pi=sumOf(pa,"in");
   const dp=daysPassed(y,m),avg=dp?mo/dp:0;
   const big=arr.filter(t=>kindOf(t)==="out").sort((a,b)=>b.amount-a.amount)[0];
@@ -817,12 +832,13 @@ function monthReport(){
     stat("میانگین هزینهٔ روزانه",tom(avg),dp?"در "+faDigits(dp)+" روز":"")+
     stat("تعداد تراکنش",fa(arr.length),fa(arr.filter(t=>kindOf(t)==="out").length)+" هزینه، "+fa(arr.filter(t=>kindOf(t)==="in").length)+" درآمد")+
     stat("بزرگ‌ترین هزینه",big?tom(big.amount):"—",big?esc(big.cat)+"، "+fmtDay(big.date):"")+
-    "</div>"+folderTable(arr,"به تفکیک پوشه")+catBars(arr,"out","هزینه به تفکیک دسته")+catBars(arr,"in","درآمد به تفکیک دسته");
+    "</div>"+catBars(arr,"out","هزینه به تفکیک دسته")+catBars(arr,"in","درآمد به تفکیک دسته");
 }
 function yearReport(){
   const y=view.y,arr=txIn(y),yi=sumOf(arr,"in"),yo=sumOf(arr,"out");
   $("repTitle").textContent="گزارش سال "+faDigits(y)+ofFolder();$("yName").textContent=faDigits(y);
   if(!arr.length) return "<div class='empty'>در سال "+faDigits(y)+" تراکنشی ثبت نشده.</div>";
+  if(!cur)return eachFolder(arr);
   const t=jParts(todayISO()),months=y<t.y?12:y===t.y?t.m:0;
   const per=MONTHS.map((n,i)=>{const a=arr.filter(x=>jParts(x.date).m===i+1);return {n,i:sumOf(a,"in"),o:sumOf(a,"out"),c:a.length}});
   const max=Math.max(1,...per.map(p=>Math.max(p.i,p.o)));
@@ -836,7 +852,7 @@ function yearReport(){
     stat("بهترین ماه",best?best.n:"—",best?"مانده "+signed(best.i-best.o)+" تومان":"")+
     "</div><div class='rsub'>ماه به ماه</div><div class='legend'><span><i style='background:var(--in)'></i>درآمد</span><span><i style='background:var(--out)'></i>هزینه</span><span>عدد سمت چپ: مانده</span></div><div>"+
     per.map((p,i)=>"<div class='mrow"+(y===t.y&&i+1===t.m?" cur":"")+"'><span>"+p.n+"</span><div class='mbars'><div class='bar in'><i style='width:"+(p.i/max*100)+"%'></i></div><div class='bar'><i style='width:"+(p.o/max*100)+"%'></i></div></div><span class='mnet num "+(p.i-p.o<0?"c-out":p.c?"c-in":"muted")+"'>"+(p.c?signed(p.i-p.o):"—")+"</span></div>").join("")+
-    "</div>"+folderTable(arr,"سال به تفکیک پوشه")+catBars(arr,"out","هزینهٔ سال به تفکیک دسته")+catBars(arr,"in","درآمد سال به تفکیک دسته");
+    "</div>"+catBars(arr,"out","هزینهٔ سال به تفکیک دسته")+catBars(arr,"in","درآمد سال به تفکیک دسته");
 }
 function renderReport(){
   $("rMonth").setAttribute("aria-pressed",repMode==="month");$("rYear").setAttribute("aria-pressed",repMode==="year");
@@ -893,8 +909,7 @@ function reportPdf(){
       const j=cur?cur+" "+w:w;if(width(j,size,400)>max){lines.push(cur);cur=w}else cur=j});
     if(cur)lines.push(cur);return lines.length?lines:[""]};
   const year=repMode==="year",period=year?"سال "+faDigits(view.y):MONTHS[view.m-1]+" "+faDigits(view.y);
-  const arr=txIn(view.y,year?0:view.m).slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.created||0)-(b.created||0));
-  const ti=sumOf(arr,"in"),to=sumOf(arr,"out");
+  const every=txIn(view.y,year?0:view.m).slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.created||0)-(b.created||0));
   const heading=(t,room)=>{if(y+(room||60)>BOTTOM)page();y+=20;text(t,R,y,{size:13,weight:700,color:C.accent});y+=8};
   // cols: [title, width, kind] from right to left; kind "n" is an amount
   const table=(cols,rows,opt)=>{opt=opt||{};
@@ -912,6 +927,9 @@ function reportPdf(){
         x-=w});
       y+=h;box(L,y-.5,R-L,.5,C.rule)});
   };
+  const parts=(cur?[cur]:folders.map(x=>x.id)).map(id=>[id,every.filter(t=>folderOf(t)===id)]).filter(p=>p[1].length);
+  parts.forEach(([who,arr])=>{
+  const ti=sumOf(arr,"in"),to=sumOf(arr,"out");
   page();
   // logo and title
   ops.push(()=>{const rr=(x,yy,w,h,r,c)=>{g.fillStyle=c;g.beginPath();g.moveTo(x+r,yy);g.arcTo(x+w,yy,x+w,yy+h,r);g.arcTo(x+w,yy+h,x,yy+h,r);g.arcTo(x,yy+h,x,yy,r);g.arcTo(x,yy,x+w,yy,r);g.fill()};
@@ -919,7 +937,7 @@ function reportPdf(){
     g.fillStyle="#e0a526";g.beginPath();g.arc(X+303*k,Y+178*k,50*k,0,7);g.fill();g.fillStyle="#f2f5f1";g.beginPath();g.arc(X+322*k,Y+170*k,43*k,0,7);g.fill();
     rr(X+149*k,Y+241*k,214*k,36*k,18*k,C.in);rr(X+235*k,Y+306*k,128*k,36*k,18*k,C.out)});
   text("حسابداری ماهورا",R-56,54,{size:18,weight:800,color:C.accent});
-  text("گزارش ریز "+period+(cur?"، پوشهٔ "+folderName(cur):"، همهٔ پوشه‌ها"),R-56,74,{size:12,weight:700,max:330});
+  text("گزارش ریز "+period+"، پوشهٔ "+folderName(who),R-56,74,{size:12,weight:700,max:330});
   text("تاریخ تهیه: "+fmtLong(todayISO()),L,54,{size:9,color:C.muted,align:"left"});
   text("همهٔ مبلغ‌ها به تومان",L,70,{size:9,color:C.muted,align:"left"});
   y=96;
@@ -932,10 +950,6 @@ function reportPdf(){
     heading("ماه به ماه");
     table(four("ماه"),MONTHS.map((n,i)=>{const a=arr.filter(t=>jParts(t.date).m===i+1),r=[n,sumOf(a,"in"),sumOf(a,"out")];return a.length?{cells:[...r,net(r)]}:null}).filter(Boolean).concat(sumRow("جمع سال",ti,to,true)));
   }
-  if(!cur){
-    heading("به تفکیک پوشه");
-    table(four("پوشه"),folders.map(f=>{const a=arr.filter(t=>folderOf(t)===f.id),r=[f.name,sumOf(a,"in"),sumOf(a,"out")];return a.length?{cells:[...r,net(r)]}:null}).filter(Boolean).concat(sumRow("جمع",ti,to,true)));
-  }
   [["out","هزینه به تفکیک دسته",to,C.out],["in","درآمد به تفکیک دسته",ti,C.in]].forEach(([k,title,total,c])=>{
     const by={};arr.filter(t=>kindOf(t)===k).forEach(t=>{const b=by[t.cat]=by[t.cat]||[0,0];b[0]+=+t.amount||0;b[1]++});
     const rows=Object.entries(by).sort((a,b)=>b[1][0]-a[1][0]);if(!rows.length)return;
@@ -943,12 +957,13 @@ function reportPdf(){
     table([["دسته",R-L-250,""],["تعداد",60,""],["سهم",60,""],["مبلغ",130,"n",c]],rows.map(([n,[v,q]])=>({cells:[n,fa(q),"٪"+fa(Math.round(v/total*100)),v]})));
   });
   // every entry
-  const note=R-L-26-62-92-150-(cur?0:62),cols=[["ردیف",26,""],["تاریخ",62,""],["دسته",92,""],...(cur?[]:[["پوشه",62,""]]),["توضیح",note,""],["درآمد",75,"n",C.in],["هزینه",75,"n",C.out]];
+  const note=R-L-26-62-92-150,cols=[["ردیف",26,""],["تاریخ",62,""],["دسته",92,""],["توضیح",note,""],["درآمد",75,"n",C.in],["هزینه",75,"n",C.out]];
   let no=0;
-  const line=t=>{const p=jParts(t.date);return {cells:[fa(++no).replace(/٬/g,""),faDigits(p.y+"/"+pad(p.m)+"/"+pad(p.d)),t.cat||"",...(cur?[]:[folderName(folderOf(t))]),t.note||"",kindOf(t)==="in"?+t.amount:0,kindOf(t)==="out"?+t.amount:0]}};
-  const total=(a,t)=>({bold:true,cells:["",t,"",...(cur?[]:[""]),"",sumOf(a,"in"),sumOf(a,"out")]});
+  const line=t=>{const p=jParts(t.date);return {cells:[fa(++no).replace(/٬/g,""),faDigits(p.y+"/"+pad(p.m)+"/"+pad(p.d)),t.cat||"",t.note||"",kindOf(t)==="in"?+t.amount:0,kindOf(t)==="out"?+t.amount:0]}};
+  const total=(a,t)=>({bold:true,cells:["",t,"","",sumOf(a,"in"),sumOf(a,"out")]});
   if(year)MONTHS.forEach((n,i)=>{const a=arr.filter(t=>jParts(t.date).m===i+1);if(!a.length)return;heading("ریز تراکنش‌های "+n,80);table(cols,a.map(line).concat(total(a,"جمع "+n)))});
   else{heading("ریز تراکنش‌ها",80);table(cols,arr.map(line).concat(total(arr,"جمع "+MONTHS[view.m-1])))}
+  });
   const k=pages.length>40?1.6:pages.length>12?2:2.5;cv.width=Math.round(W*k);cv.height=Math.round(H*k);
   const images=pages.map((list,i)=>{
     ops=list;text("صفحهٔ "+faDigits(i+1)+" از "+faDigits(pages.length),W/2,H-22,{size:9,color:C.muted,align:"center"});
@@ -957,11 +972,11 @@ function reportPdf(){
   });
   const name="mahoura-"+view.y+(year?"":"-"+pad(view.m))+(cur?"-"+folderName(cur).replace(/[^\p{L}\p{N}]+/gu,"_"):"")+".pdf";
   cv.width=cv.height=0;
-  return {name,data:pdfFile(images),count:arr.length};
+  return {name,data:pdfFile(images),count:every.length};
 }
 function showPdfButton(){
   const year=repMode==="year",b=$("pdf");
-  b.textContent="گرفتن PDF "+(year?"سال "+faDigits(view.y):MONTHS[view.m-1]+" "+faDigits(view.y))+(cur?"، پوشهٔ "+folderName(cur):"");
+  b.textContent="گرفتن PDF "+(year?"سال "+faDigits(view.y):MONTHS[view.m-1]+" "+faDigits(view.y))+(cur?"، پوشهٔ "+folderName(cur):"، هر پوشه جدا");
   b.disabled=!txIn(view.y,year?0:view.m).length;pdfMsg("");
 }
 $("pdf").onclick=()=>{
