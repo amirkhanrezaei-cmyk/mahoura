@@ -388,7 +388,6 @@ input#amount{font-weight:800;font-size:21px;direction:ltr;text-align:right}
   <section aria-label="دفتر ماه" style="display:flex;flex-direction:column;gap:6px">
     <div class="tools">
       <h2>دفتر این ماه</h2>
-      <button class="ghost" id="csv">خروجی اکسل (CSV)</button>
     </div>
     <div class="listbar" id="listBar" hidden><span>همهٔ مبلغ‌ها به <b>تومان</b></span><button type="button" class="link" id="order"></button></div>
     <div id="list"></div>
@@ -607,7 +606,6 @@ function renderFolders(){
   e.onclick=()=>{$("foldEdit").hidden=open;foldMsg("");renderFoldEdit();renderFolders()};
   bar.appendChild(e);
   $("entry").hidden=!cur;$("pickFold").hidden=!!cur;$("entryTitle").textContent=cur?"ثبت در پوشهٔ "+folderName(cur):"ثبت تراکنش";
-  $("csv").textContent=cur?"خروجی اکسل این پوشه":"خروجی اکسل (CSV)";
 }
 function renderFoldEdit(){
   if($("foldEdit").hidden)return;
@@ -983,15 +981,6 @@ $("pdf").onclick=()=>{
   pendingKind="pdf";app.exportFile(f.name,"application/pdf",f.data);
 };
 
-/* ---------- CSV ---------- */
-$("csv").onclick=()=>{
-  const rows=[["تاریخ شمسی","تاریخ میلادی","نوع","دسته","مبلغ (تومان)","توضیح","پوشه"]];
-  [...shown()].sort((a,b)=>a.date<b.date?-1:1).forEach(t=>{const p=jParts(t.date);
-    rows.push([p.y+"/"+pad(p.m)+"/"+pad(p.d),t.date,t.type==="in"?"درآمد":"هزینه",t.cat,t.amount,t.note||"",folderName(folderOf(t))])});
-  const csv="\ufeff"+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(",")).join("\n");
-  pendingKind="csv";app.exportFile("mahoura-"+(cur?folderName(cur).replace(/[^\p{L}\p{N}]+/gu,"_")+"-":"")+stamp()+".csv","text/csv",csv);
-};
-
 /* ---------- backup, restore, reset ---------- */
 let pendingKind="";
 function bkMsg(t){$("bkMsg").textContent=t}
@@ -1025,7 +1014,7 @@ function importText(text){
   }else{
     const names=[];
     const rows=parseCSV(text);
-    if(!rows.length||rows[0][0]!=="تاریخ شمسی"||rows[0][1]!=="تاریخ میلادی") return "این فایل شناخته نشد. فایل پشتیبان یا «خروجی اکسل» دفتر را انتخاب کن.";
+    if(!rows.length||rows[0][0]!=="تاریخ شمسی"||rows[0][1]!=="تاریخ میلادی") return "این فایل شناخته نشد. فایل پشتیبان را انتخاب کن.";
     rows.slice(1).forEach((r,i)=>{if(r.length<5)return;
       const t=cleanTx({date:r[1],type:r[2]==="درآمد"?"in":r[2]==="هزینه"?"out":"",cat:r[3],amount:r[4],note:r[5],created:i+1});if(!t){bad++;return}
       const nm=(r[6]||"").trim().slice(0,30);if(nm){if(!names.includes(nm))names.push(nm);t.f="n"+names.indexOf(nm)}items.push(t)});
@@ -1069,7 +1058,7 @@ window.appEvent=()=>{
   const c=app.takeNotice();if(!c)return;
   if(c==="import"){const t=app.takeImport();if(t!=null)bkMsg(importText(t));return}
   if(pendingKind==="pdf"&&c!=="import"&&c!=="open-failed"){pendingKind="";pdfMsg(c==="saved"?"PDF ذخیره شد.":NOTICES[c]||"");return}
-  if(c==="saved"){if(pendingKind==="backup"){app.save("last-backup",now);showLast()}bkMsg(pendingKind==="csv"?"خروجی اکسل ذخیره شد.":pendingKind==="backup"?"پشتیبان ذخیره شد.":"فایل ذخیره شد.");return}
+  if(c==="saved"){if(pendingKind==="backup"){app.save("last-backup",now);showLast()}bkMsg(pendingKind==="backup"?"پشتیبان ذخیره شد.":"فایل ذخیره شد.");return}
   bkMsg(NOTICES[c]||"");
 };
 
