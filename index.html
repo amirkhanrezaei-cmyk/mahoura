@@ -171,6 +171,7 @@ h1{font-weight:800;font-size:26px;color:var(--accent)}
 .folders .catedit{margin-top:4px}
 .txsub{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;min-width:0}
 .txmain .txsub select{font-size:13px;color:var(--accent);min-height:30px}
+.pick{margin:0;color:var(--accent);font-weight:700}
 .fcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:8px}
 .fcard{background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;text-align:right;align-items:baseline}
 .fcard:hover{border-color:var(--accent)}
@@ -191,7 +192,8 @@ h1{font-weight:800;font-size:26px;color:var(--accent)}
 .lbl{font-size:14px;color:var(--muted)}
 .big{font-weight:800;font-size:21px;overflow-wrap:anywhere}
 /* --n is the number of characters: long amounts shrink instead of breaking in two */
-@media (max-width:760px){.summary .big{font-size:max(12px,min(21px,calc(((100vw - 32px)/3 - 14px)/(var(--n,1)*.6))))}.summary>div{padding:12px 6px}}
+@media (max-width:760px){.summary .big{font-size:max(12px,min(21px,calc(((100vw - 32px)/3 - 14px)/(var(--n,1)*.7))));white-space:nowrap}
+.summary .big small{display:block;margin:0}.summary>div{padding:12px 6px}}
 .big small{display:inline-block;white-space:nowrap;font-weight:500;font-size:13px;color:var(--muted);margin-right:3px}
 .c-in{color:var(--in)} .c-out{color:var(--out)}
 .todayline{font-size:14px;color:var(--muted);display:flex;gap:16px;flex-wrap:wrap}
@@ -280,8 +282,9 @@ input#amount{font-weight:800;font-size:21px;direction:ltr;text-align:right}
 .addrow .ghost{color:var(--accent);font-weight:700}
 .hint{font-size:13px;color:var(--muted);margin:0}
 </style>
-  <section class="card" aria-label="ثبت تراکنش">
-    <h2>ثبت تراکنش</h2>
+  <p class="card pick" id="pickFold">برای ثبت درآمد یا هزینه، از بالای صفحه یک پوشه را باز کن.</p>
+  <section class="card" id="entry" aria-label="ثبت تراکنش" hidden>
+    <h2 id="entryTitle">ثبت تراکنش</h2>
     <div class="seg" role="group" aria-label="نوع">
       <button class="out" id="tOut" aria-pressed="true">هزینه</button>
       <button class="in" id="tIn" aria-pressed="false">درآمد</button>
@@ -300,11 +303,6 @@ input#amount{font-weight:800;font-size:21px;direction:ltr;text-align:right}
         </div>
         <div class="dquick"><span class="words" id="dateFa"></span><span><button type="button" class="link" id="dToday">امروز</button><button type="button" class="link" id="dYest">دیروز</button></span></div>
       </div>
-    </div>
-    <div>
-      <div class="chiphead"><span class="lbl">پوشه (این مال کیست؟)</span></div>
-      <div class="chips" id="foldChips"></div>
-      <p class="hint c-out" id="foldHint" style="margin-top:6px">یک پوشه انتخاب کن تا دکمهٔ ثبت روشن شود.</p>
     </div>
     <div>
       <div class="chiphead"><span class="lbl">دسته</span><button type="button" class="link" id="catToggle" aria-expanded="false" aria-controls="catEdit">ویرایش دسته‌ها</button></div>
@@ -607,8 +605,7 @@ function renderFolders(){
   e.setAttribute("aria-expanded",open);e.setAttribute("aria-controls","foldEdit");
   e.onclick=()=>{$("foldEdit").hidden=open;foldMsg("");renderFoldEdit();renderFolders()};
   bar.appendChild(e);
-  $("foldChips").replaceChildren(...folders.map(x=>chipOf(x.name,fold===x.id,()=>{fold=x.id;renderFolders();$("save").disabled=!canSave()})));
-  $("foldHint").hidden=!!fold;
+  $("entry").hidden=!cur;$("pickFold").hidden=!!cur;$("entryTitle").textContent=cur?"ثبت در پوشهٔ "+folderName(cur):"ثبت تراکنش";
   $("csv").textContent=cur?"خروجی اکسل این پوشه":"خروجی اکسل (CSV)";
 }
 function renderFoldEdit(){
