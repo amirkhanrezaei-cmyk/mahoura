@@ -170,7 +170,8 @@ h1{font-weight:800;font-size:26px;color:var(--accent)}
 .fbar .link{margin-inline-start:auto}
 .folders .catedit{margin-top:4px}
 .txsub{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;min-width:0}
-.txmain .txsub select{font-size:13px;color:var(--accent);min-height:30px}
+.txmain b{font-weight:500;font-size:15px;overflow-wrap:anywhere}
+.txsub i{font-style:normal;font-size:13px;color:var(--accent)}
 .pick{margin:0;color:var(--accent);font-weight:700}
 .unit{font-size:14px;color:var(--muted);margin-bottom:-10px}
 .fcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:8px}
@@ -378,8 +379,6 @@ input#amount{font-weight:800;font-size:21px;direction:ltr;text-align:right}
 .dot.in{background:var(--in)} .dot.out{background:var(--out)}
 .txmain{min-width:0;display:flex;flex-direction:column}
 .txmain span{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
-.txmain select{background:transparent;border:1px solid transparent;border-radius:7px;padding:0 0 0 4px;font-size:15px;font-weight:500;color:var(--ink);width:fit-content;max-width:100%}
-.txmain select:hover,.txmain select:focus{border-color:var(--rule)}
 .amt{font-weight:700;font-size:16px}
 .del{border:0;background:none;color:var(--muted);font-size:14px;padding:6px 10px;border-radius:6px;min-height:40px}
 .del.armed{background:var(--out-soft);color:var(--out);font-weight:700}
@@ -474,7 +473,6 @@ function words(n){
   if(r) out.push(fa(r));
   return out.join(" و ")+" تومان";
 }
-function fillSel(sel,list,val){sel.innerHTML="";list.forEach(c=>{const o=document.createElement("option");o.textContent=c;o.selected=c===val;sel.appendChild(o)})}
 
 /* ---------- storage: one file in the app, written whole each time ---------- */
 const app=window.AndroidApp||{
@@ -511,8 +509,6 @@ function initStore(){
   }
 }
 async function addTx(t){commit(tx.concat([t]));render()}
-async function updateCat(id,c){commit(tx.map(t=>t.id===id?Object.assign({},t,{cat:c}):t));render()}
-async function moveTx(id,f){commit(tx.map(t=>t.id===id?Object.assign({},t,{f}):t));render()}
 async function saveFolders(next){commit(tx,null,null,next)}
 async function removeTx(id){commit(tx.filter(t=>t.id!==id));render()}
 
@@ -623,7 +619,7 @@ function renderFoldEdit(){
     const del=document.createElement("button");del.type="button";del.className="catdel";del.textContent="حذف";del.disabled=folders.length<2;
     del.onclick=()=>{
       const n=tx.filter(t=>folderOf(t)===x.id).length;
-      if(n){foldMsg("پوشهٔ «"+x.name+"» "+fa(n)+" تراکنش دارد. اول آن‌ها را در دفتر به پوشهٔ دیگری ببر، یا فقط اسم پوشه را عوض کن.");return}
+      if(n){foldMsg("پوشهٔ «"+x.name+"» "+fa(n)+" تراکنش دارد و حذف نمی‌شود. اگر می‌خواهی، فقط اسمش را عوض کن.");return}
       askTwice(r,"پوشهٔ «"+x.name+"» حذف شود؟",()=>changeFolders(folders.filter(y=>y.id!==x.id),"پوشهٔ «"+x.name+"» حذف شد."));
     };
     r.append(inp,del);return r;
@@ -772,13 +768,8 @@ function render(){
     items.forEach(t=>{
       const r=document.createElement("div");r.className="tx";
       r.innerHTML="<i class='dot "+(t.type==="in"?"in":"out")+"'></i><div class='txmain'><b></b><div class='txsub'><i></i><span></span></div></div><span class='amt num "+(t.type==="in"?"c-in":"c-out")+"'>"+(t.type==="in"?"+":"−")+fa(t.amount)+"</span><button class='del' aria-label='حذف'>✕</button>";
-      const sel=document.createElement("select");sel.setAttribute("aria-label","دسته");
-      const lst=catsOf(t.type==="in"?"in":"out");fillSel(sel,lst.includes(t.cat)?lst:[t.cat].concat(lst),t.cat);
-      sel.onchange=async()=>{try{await updateCat(t.id,sel.value)}catch(e){sel.value=t.cat;$("msg").textContent="دسته عوض نشد. دوباره امتحان کنید."}};
-      r.querySelector("b").replaceWith(sel);
-      const fs=document.createElement("select");fs.setAttribute("aria-label","پوشه");fillOpts(fs,folders.map(x=>[x.id,x.name]),folderOf(t));
-      fs.onchange=async()=>{try{await moveTx(t.id,fs.value)}catch(e){fs.value=folderOf(t);$("msg").textContent="پوشه عوض نشد. دوباره امتحان کنید."}};
-      r.querySelector(".txsub i").replaceWith(fs);
+      r.querySelector("b").textContent=t.cat;
+      const fl=r.querySelector(".txsub i");if(cur)fl.remove();else fl.textContent=folderName(folderOf(t));
       r.querySelector(".txmain span").textContent=t.note||"";
       const del=r.querySelector(".del");
       del.onclick=()=>askTwice(r,(t.type==="in"?"درآمد ":"هزینهٔ ")+fa(t.amount)+" تومان، "+t.cat+(t.note?" ("+t.note+")":"")+" حذف شود؟",
