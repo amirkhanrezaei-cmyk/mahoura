@@ -172,6 +172,7 @@ h1{font-weight:800;font-size:26px;color:var(--accent)}
 .txsub{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;min-width:0}
 .txmain .txsub select{font-size:13px;color:var(--accent);min-height:30px}
 .pick{margin:0;color:var(--accent);font-weight:700}
+.unit{font-size:14px;color:var(--muted);margin-bottom:-10px}
 .fcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:8px}
 .fcard{background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;text-align:right;align-items:baseline}
 .fcard:hover{border-color:var(--accent)}
@@ -238,6 +239,7 @@ h1{font-weight:800;font-size:26px;color:var(--accent)}
     </div>
   </section>
 
+  <div class="unit" id="unitAll" hidden>همهٔ مبلغ‌ها به <b>تومان</b></div>
   <section class="fcards" id="fcards" aria-label="خلاصهٔ ماه هر پوشه" hidden></section>
   <section class="summary" id="summary" aria-label="خلاصهٔ ماه">
     <div><span class="lbl">درآمد ماه</span><span class="big num c-in" id="sIn">۰</span></div>
@@ -366,6 +368,8 @@ input#amount{font-weight:800;font-size:21px;direction:ltr;text-align:right}
 <style>
 .tools{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .ghost{border:1px solid var(--rule);background:var(--sheet);border-radius:8px;padding:8px 14px;font-size:14px;min-height:44px}
+.listbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+.listbar b,.unit b{color:var(--ink)}
 .day{display:flex;flex-direction:column}
 .dayhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:12px 0 4px;border-bottom:1px solid var(--ink);font-weight:700}
 .dayhead span:last-child{font-weight:500;font-size:14px;color:var(--muted)}
@@ -387,6 +391,7 @@ input#amount{font-weight:800;font-size:21px;direction:ltr;text-align:right}
       <h2>دفتر این ماه</h2>
       <button class="ghost" id="csv">خروجی اکسل (CSV)</button>
     </div>
+    <div class="listbar" id="listBar" hidden><span>همهٔ مبلغ‌ها به <b>تومان</b></span><button type="button" class="link" id="order"></button></div>
     <div id="list"></div>
   </section>
 
@@ -719,6 +724,10 @@ $("prev").onclick=()=>{view=view.m===1?{y:view.y-1,m:12}:{y:view.y,m:view.m-1};r
 $("next").onclick=()=>{view=view.m===12?{y:view.y+1,m:1}:{y:view.y,m:view.m+1};render()};
 
 /* ---------- render ---------- */
+let newestFirst=false;
+const orderStore=window.AndroidApp?{get:()=>AndroidApp.load("order"),set:v=>AndroidApp.save("order",v)}:{get:()=>localStorage.getItem("mahoura-order"),set:v=>localStorage.setItem("mahoura-order",v)};
+try{newestFirst=orderStore.get()==="new"}catch(e){}
+$("order").onclick=()=>{newestFirst=!newestFirst;try{orderStore.set(newestFirst?"new":"old")}catch(e){}render()};
 function render(){
   renderFolders();
   const mine=shown();
@@ -732,7 +741,7 @@ function render(){
   $("sNet").className="big num "+(net<0?"c-out":"");
 
   ["sIn","sOut","sNet"].forEach(i=>$(i).style.setProperty("--n",$(i).firstChild.data.length));
-  $("summary").hidden=$("todayline").hidden=!cur;$("fcards").hidden=!!cur;
+  $("summary").hidden=$("todayline").hidden=!cur;$("fcards").hidden=$("unitAll").hidden=!!cur;
   $("fcards").innerHTML=cur?"":folders.map(x=>{
     const of=a=>a.filter(t=>folderOf(t)===x.id),m=of(inMonth),a=of(tx),i=sum(m,"in"),o=sum(m,"out"),rest=sum(a,"in")-sum(a,"out");
     return "<button type='button' class='fcard' data-f='"+x.id+"'><b>"+esc(x.name)+"</b><span class='fnet num "+(i-o<0?"c-out":"")+"'><small>ماندهٔ ماه</small> "+signed(i-o)+"</span><span class='fsub'><small>درآمد <span class='num c-in'>"+fa(i)+"</span></small><small>هزینه <span class='num c-out'>"+fa(o)+"</span></small><small>ماندهٔ کل <span class='num"+(rest<0?" c-out":"")+"'>"+signed(rest)+"</span></small></span></button>"}).join("");
@@ -743,14 +752,16 @@ function render(){
   renderReport();
 
   const list=$("list");list.innerHTML="";
+  $("listBar").hidden=!inMonth.length;$("order").textContent=newestFirst?"ترتیب: از آخر ماه":"ترتیب: از اول ماه";
   if(!inMonth.length){
     const e=document.createElement("div");e.className="empty";
     e.innerHTML=tx.length?(cur?"در پوشهٔ «"+esc(folderName(cur))+"»، ":"در ")+MONTHS[view.m-1]+" هنوز چیزی ثبت نشده.":"دفتر خالی است.<br>اولین هزینه یا درآمد امروز را از فرم بالا ثبت کنید؛ مبلغ، دسته و یک توضیح کوتاه کافی است.";
     list.appendChild(e);return;
   }
   const days={};inMonth.forEach(t=>(days[t.date]=days[t.date]||[]).push(t));
-  Object.keys(days).sort().reverse().forEach(date=>{
-    const items=days[date].sort((a,b)=>b.created-a.created);
+  const dates=Object.keys(days).sort();if(newestFirst)dates.reverse();
+  dates.forEach(date=>{
+    const items=days[date].sort((a,b)=>((a.created||0)-(b.created||0))*(newestFirst?-1:1));
     const box=document.createElement("div");box.className="day";
     const dOut=sum(items,"out"),dIn=sum(items,"in");
     const h=document.createElement("div");h.className="dayhead";
