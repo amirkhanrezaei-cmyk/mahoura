@@ -91,7 +91,7 @@ h1,h2{font-family:var(--font);margin:0;line-height:1.4}
     <li>این صفحه باید در <b>Safari</b> باز باشد.</li>
     <li>دکمهٔ اشتراک‌گذاری <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg> <span class="en">Share</span> را بزن. اگر آن را ندیدی، اول دکمهٔ <b>⋯</b> را بزن.</li>
     <li><span class="en">Add to Home Screen</span> و بعد <span class="en">Add</span> را بزن. اگر گزینهٔ <span class="en">Open as Web App</span> را دیدی، روشن بماند.</li>
-    <li>برنامه را از آیکونش باز کن و صبر کن تا بالای صفحه بنویسد «آمادهٔ کار بدون اینترنت». از آن به بعد اینترنت لازم نیست.</li>
+    <li>برنامه را از آیکونش باز کن و در بخش «تنظیمات» صبر کن تا پایین صفحه بنویسد «آمادهٔ کار بدون اینترنت». از آن به بعد اینترنت لازم نیست.</li>
   </ol>
   <p class="warn">تراکنش‌ها را فقط بعد از باز کردن برنامه از آیکون ثبت کن. اطلاعات Safari و برنامهٔ نصب‌شده از هم جدا هستند.</p>
   <button type="button" id="skipInstall">ادامه در مرورگر، بدون نصب</button>
@@ -153,22 +153,33 @@ h1,h2{font-family:var(--font);margin:0;line-height:1.4}
 <div class="wrap">
 
 <style>
-header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
-h1{font-weight:800;font-size:26px;color:var(--accent)}
+[data-off]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.tabs{position:fixed;inset:auto 0 0;z-index:9;background:var(--sheet);border-top:1px solid var(--rule);padding:0 env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+.tabs>div{max-width:720px;margin:0 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.tabs button{border:0;background:none;min-height:62px;font-size:14px;font-weight:700;line-height:1.5;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.tabs button[aria-current]{color:var(--accent)}
+.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.typing .tabs{display:none}
+.wrap{padding-bottom:96px}
+.dline{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--paper);border:1px solid var(--rule);border-radius:8px;padding:3px 12px;min-height:50px;font-size:16px;color:var(--ink)}
+.dpick{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.editbtns{display:grid;gap:8px}
+.editbtns .ghost[aria-expanded="true"]{border-color:var(--accent);color:var(--accent);font-weight:700}
+.lookcard{flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.saveinfo{text-align:center}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
+h1{font-weight:800;font-size:21px;color:var(--accent)}
 .today{color:var(--muted);font-size:15px}
 .status{font-size:13px;color:var(--muted)}
-.headside{display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:0}
-@media (max-width:480px){.headside{width:100%;flex-direction:row;align-items:center;justify-content:space-between;gap:12px}.headside .look{flex:none}}
 .look{display:flex;background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:3px;gap:2px}
 .look button{border:0;background:none;border-radius:7px;min-width:44px;min-height:40px;padding:4px 10px;font-size:14px;font-weight:700;color:var(--muted);display:flex;align-items:center;justify-content:center}
 .look button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
 .look svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .folders{display:flex;flex-direction:column;gap:6px}
-.fbar{display:flex;flex-wrap:wrap;gap:6px}
-.fbar .chip{border-radius:9px 9px 4px 4px;min-height:44px;font-weight:700;background:var(--sheet)}
+.fbar{display:flex;flex-wrap:wrap;gap:5px}
+.fbar .chip{border-radius:9px;min-height:44px;padding:6px 9px;font-weight:700;background:var(--sheet)}
 .fbar .chip[aria-pressed="true"]{background:var(--accent)}
-.fbar .link{margin-inline-start:auto}
-.folders .catedit{margin-top:4px}
 .txsub{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;min-width:0}
 .txmain b{font-weight:500;font-size:15px;overflow-wrap:anywhere}
 .txsub i{font-style:normal;font-size:13px;color:var(--accent)}
@@ -198,56 +209,32 @@ h1{font-weight:800;font-size:26px;color:var(--accent)}
 .summary .big small{display:block;margin:0}.summary>div{padding:12px 6px}}
 .big small{display:inline-block;white-space:nowrap;font-weight:500;font-size:13px;color:var(--muted);margin-right:3px}
 .c-in{color:var(--in)} .c-out{color:var(--out)}
-.todayline{font-size:14px;color:var(--muted);display:flex;gap:16px;flex-wrap:wrap}
-.todayline b{font-weight:700}
 </style>
   <header>
     <div>
       <h1>حسابداری ماهورا</h1>
-      <div class="today" id="today"></div>
     </div>
-    <div class="headside">
-      <div class="look" id="look" role="group" aria-label="ظاهر برنامه">
-        <button type="button" data-v="light" aria-label="روشن" title="روشن"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M18.7 5.3l-1.5 1.5M6.8 17.2l-1.5 1.5"/></svg></button>
-        <button type="button" data-v="dark" aria-label="تیره" title="تیره"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7z"/></svg></button>
-        <button type="button" data-v="auto" title="مثل تنظیم گوشی">خودکار</button>
-      </div>
-      <div class="status" id="status">در حال آماده‌سازی…</div>
-    </div>
+    <div class="today" id="today"></div>
   </header>
-<script>
-(function(){
-  var all=document.querySelectorAll("#look button");
-  function mark(){all.forEach(function(b){b.setAttribute("aria-pressed",b.dataset.v===look.get())})}
-  all.forEach(function(b){b.onclick=function(){look.set(b.dataset.v);mark()}});mark();
-})();
-</script>
+  <div class="status" id="status" role="status">در حال آماده‌سازی…</div>
 
-  <div class="monthbar">
+  <div class="monthbar" data-tabs="list rep">
     <button id="prev" aria-label="ماه قبل">›</button>
     <div class="monthname" id="monthname"></div>
     <button id="next" aria-label="ماه بعد">‹</button>
   </div>
 
-  <section class="folders" aria-label="پوشه‌ها">
+  <section class="folders" data-tabs="add list rep" aria-label="پوشه‌ها">
     <div class="fbar" id="fbar"></div>
-    <div class="catedit" id="foldEdit" hidden>
-      <div class="lbl">پوشه‌ها</div>
-      <div id="foldRows" style="display:flex;flex-direction:column;gap:8px"></div>
-      <div class="addrow"><input id="newFold" maxlength="30" autocomplete="off" placeholder="اسم پوشهٔ تازه" aria-label="اسم پوشهٔ تازه"><button type="button" class="ghost" id="addFold">افزودن</button></div>
-      <p class="hint">برای تغییر اسم، روی اسم بزن و عوضش کن. پوشه‌ای که تراکنش دارد حذف نمی‌شود.</p>
-      <div class="msg" id="foldMsg" role="status"></div>
-    </div>
   </section>
 
-  <div class="unit" id="unitAll" hidden>همهٔ مبلغ‌ها به <b>تومان</b></div>
-  <section class="fcards" id="fcards" aria-label="خلاصهٔ ماه هر پوشه" hidden></section>
-  <section class="summary" id="summary" aria-label="خلاصهٔ ماه">
+  <div class="unit" id="unitAll" data-tabs="list" hidden>همهٔ مبلغ‌ها به <b>تومان</b></div>
+  <section class="fcards" id="fcards" data-tabs="list" aria-label="خلاصهٔ ماه هر پوشه" hidden></section>
+  <section class="summary" id="summary" data-tabs="list" aria-label="خلاصهٔ ماه">
     <div><span class="lbl">درآمد ماه</span><span class="big num c-in" id="sIn">۰</span></div>
     <div><span class="lbl">هزینهٔ ماه</span><span class="big num c-out" id="sOut">۰</span></div>
     <div><span class="lbl">ماندهٔ ماه</span><span class="big num" id="sNet">۰</span></div>
   </section>
-  <div class="todayline" id="todayline"></div>
 
 <style>
 .card{background:var(--sheet);border:1px solid var(--rule);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:14px}
@@ -268,7 +255,7 @@ input#amount{font-weight:800;font-size:21px;direction:ltr;text-align:right}
 .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--sheet)}
 .save{background:var(--accent);color:var(--sheet);border:0;border-radius:9px;padding:12px;font-weight:800;font-size:17px;min-height:48px}
 .save:disabled{opacity:.45;cursor:default}
-.msg{font-size:14px;min-height:1.4em;color:var(--muted)}
+.msg{font-size:14px;color:var(--muted)}
 .datebox{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:14px;color:var(--muted)}
 .dsel{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.3fr) minmax(0,1fr);gap:6px}
 .dsel select{background:var(--paper);border:1px solid var(--rule);border-radius:8px;padding:10px 8px;font-size:16px;font-weight:700;color:var(--ink);min-height:48px;width:100%;min-width:0}
@@ -285,8 +272,8 @@ input#amount{font-weight:800;font-size:21px;direction:ltr;text-align:right}
 .addrow .ghost{color:var(--accent);font-weight:700}
 .hint{font-size:13px;color:var(--muted);margin:0}
 </style>
-  <p class="card pick" id="pickFold">برای ثبت درآمد یا هزینه، از بالای صفحه یک پوشه را باز کن.</p>
-  <section class="card" id="entry" aria-label="ثبت تراکنش" hidden>
+  <p class="card pick" id="pickFold" data-tabs="add">این درآمد یا هزینه مال کدام پوشه است؟ یکی را از بالا بزن.</p>
+  <section class="card" id="entry" data-tabs="add" aria-label="ثبت تراکنش" hidden>
     <h2 id="entryTitle">ثبت تراکنش</h2>
     <div class="seg" role="group" aria-label="نوع">
       <button class="out" id="tOut" aria-pressed="true">هزینه</button>
@@ -298,25 +285,20 @@ input#amount{font-weight:800;font-size:21px;direction:ltr;text-align:right}
         <span class="words" id="words"></span>
       </label>
       <div class="datebox">
-        <span class="lbl">تاریخ</span>
-        <div class="dsel">
-          <select id="dDay" aria-label="روز"></select>
-          <select id="dMon" aria-label="ماه"></select>
-          <select id="dYear" aria-label="سال"></select>
+        <div class="dline"><span id="dateFa"></span><button type="button" class="link" id="dEdit" aria-expanded="false" aria-controls="dPick">تغییر</button></div>
+        <div class="dpick" id="dPick" hidden>
+          <div class="dsel">
+            <select id="dDay" aria-label="روز"></select>
+            <select id="dMon" aria-label="ماه"></select>
+            <select id="dYear" aria-label="سال"></select>
+          </div>
+          <div><button type="button" class="link" id="dToday">امروز</button> <button type="button" class="link" id="dYest">دیروز</button></div>
         </div>
-        <div class="dquick"><span class="words" id="dateFa"></span><span><button type="button" class="link" id="dToday">امروز</button><button type="button" class="link" id="dYest">دیروز</button></span></div>
       </div>
     </div>
     <div>
-      <div class="chiphead"><span class="lbl">دسته</span><button type="button" class="link" id="catToggle" aria-expanded="false" aria-controls="catEdit">ویرایش دسته‌ها</button></div>
+      <div class="chiphead"><span class="lbl">دسته</span></div>
       <div class="chips" id="chips"></div>
-      <div class="catedit" id="catEdit" hidden>
-        <div class="lbl" id="catEditTitle"></div>
-        <div id="catRows" style="display:flex;flex-direction:column;gap:8px"></div>
-        <div class="addrow"><input id="newCat" maxlength="30" autocomplete="off" placeholder="اسم دستهٔ تازه، مثلاً اینترنت"><button type="button" class="ghost" id="addCat">افزودن</button></div>
-        <p class="hint">برای تغییر اسم، روی اسم بزن و عوضش کن. با عوض کردن اسم، تراکنش‌های قبلی همان دسته هم اسم تازه را می‌گیرند.</p>
-        <div class="msg" id="catMsg" role="status"></div>
-      </div>
     </div>
     <label>توضیح (اختیاری)
       <input id="note" maxlength="120" placeholder="مثلاً نان و شیر">
@@ -331,9 +313,9 @@ input#amount{font-weight:800;font-size:21px;direction:ltr;text-align:right}
 .rseg button[aria-pressed="true"]{background:var(--sheet);color:var(--accent)}
 .yearnav{display:flex;align-items:center;justify-content:center;gap:10px;font-size:18px;font-weight:700}
 .yearnav button{background:none;border:1px solid var(--rule);border-radius:8px;color:var(--accent);font-size:20px;line-height:1;min-width:44px;min-height:40px}
-.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.stat{background:var(--paper);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;min-width:0}
-.stat b{font-size:18px;font-weight:800;overflow-wrap:anywhere}
+.stats{display:flex;flex-direction:column}
+.stat{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 0;border-bottom:1px solid var(--rule)}
+.stat b{font-size:19px;font-weight:800;white-space:nowrap}
 .stat small{font-size:13px;color:var(--muted)}
 .rsub{font-size:16px;font-weight:700;margin:6px 0 0}
 .cats{display:flex;flex-direction:column;gap:8px}
@@ -352,9 +334,9 @@ input#amount{font-weight:800;font-size:21px;direction:ltr;text-align:right}
 .legend{display:flex;gap:14px;font-size:13px;color:var(--muted)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-left:5px;vertical-align:-1px}
 </style>
-  <section class="card" id="report" aria-label="گزارش">
+  <section class="card" id="report" data-tabs="rep" aria-label="گزارش">
     <div class="rephead">
-      <h2 id="repTitle">گزارش ماه</h2>
+      <h2 class="sr" id="repTitle">گزارش ماه</h2>
       <div class="seg rseg" role="group" aria-label="نوع گزارش">
         <button type="button" id="rMonth" aria-pressed="true">ماهانه</button>
         <button type="button" id="rYear" aria-pressed="false">سالانه</button>
@@ -367,7 +349,6 @@ input#amount{font-weight:800;font-size:21px;direction:ltr;text-align:right}
   </section>
 
 <style>
-.tools{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .ghost{border:1px solid var(--rule);background:var(--sheet);border-radius:8px;padding:8px 14px;font-size:14px;min-height:44px}
 .listbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
 .listbar b,.unit b{color:var(--ink)}
@@ -385,11 +366,9 @@ input#amount{font-weight:800;font-size:21px;direction:ltr;text-align:right}
 .empty{color:var(--muted);text-align:center;padding:28px 8px;border:1px dashed var(--rule);border-radius:12px}
 @media (prefers-reduced-motion:no-preference){.tx{animation:fade .25s ease}@keyframes fade{from{opacity:.4}to{opacity:1}}}
 </style>
-  <section aria-label="دفتر ماه" style="display:flex;flex-direction:column;gap:6px">
-    <div class="tools">
-      <h2>دفتر این ماه</h2>
-    </div>
+  <section aria-label="دفتر ماه" data-tabs="list" style="display:flex;flex-direction:column;gap:6px">
     <div class="listbar" id="listBar" hidden><span>همهٔ مبلغ‌ها به <b>تومان</b></span><button type="button" class="link" id="order"></button></div>
+    <div class="msg" id="listMsg" role="status"></div>
     <div id="list"></div>
   </section>
 
@@ -404,7 +383,30 @@ input#amount{font-weight:800;font-size:21px;direction:ltr;text-align:right}
 .confirm .danger.fill{background:var(--out)}
 .confirm p{margin:0;font-size:15px}
 </style>
-  <section class="card" id="backup" aria-label="پشتیبان‌گیری">
+  <section class="card" id="setEdit" data-tabs="set" aria-label="پوشه‌ها و دسته‌ها">
+    <h2>پوشه‌ها و دسته‌ها</h2>
+    <div class="editbtns">
+      <button type="button" class="ghost" id="foldToggle" aria-expanded="false" aria-controls="foldEdit">پوشه‌ها</button>
+      <button type="button" class="ghost" id="catToggle" aria-expanded="false" aria-controls="catEdit">دسته‌های هزینه</button>
+      <button type="button" class="ghost" id="catToggleIn" aria-expanded="false" aria-controls="catEdit">دسته‌های درآمد</button>
+    </div>
+    <div class="catedit" id="foldEdit" hidden>
+      <div class="lbl">پوشه‌ها</div>
+      <div id="foldRows" style="display:flex;flex-direction:column;gap:8px"></div>
+      <div class="addrow"><input id="newFold" maxlength="30" autocomplete="off" placeholder="اسم پوشهٔ تازه" aria-label="اسم پوشهٔ تازه"><button type="button" class="ghost" id="addFold">افزودن</button></div>
+      <p class="hint">برای تغییر اسم، روی اسم بزن و عوضش کن. پوشه‌ای که تراکنش دارد حذف نمی‌شود.</p>
+      <div class="msg" id="foldMsg" role="status"></div>
+    </div>
+    <div class="catedit" id="catEdit" hidden>
+      <div class="lbl" id="catEditTitle"></div>
+      <div id="catRows" style="display:flex;flex-direction:column;gap:8px"></div>
+      <div class="addrow"><input id="newCat" maxlength="30" autocomplete="off" placeholder="اسم دستهٔ تازه، مثلاً اینترنت"><button type="button" class="ghost" id="addCat">افزودن</button></div>
+      <p class="hint">برای تغییر اسم، روی اسم بزن و عوضش کن. با عوض کردن اسم، تراکنش‌های قبلی همان دسته هم اسم تازه را می‌گیرند.</p>
+      <div class="msg" id="catMsg" role="status"></div>
+    </div>
+  </section>
+
+  <section class="card" id="backup" data-tabs="set" aria-label="پشتیبان‌گیری">
     <h2>پشتیبان‌گیری</h2>
     <p class="hint">اطلاعات فقط داخل همین گوشی است. اگر آیکون برنامه را از گوشی پاک کنی، داده‌های Safari را پاک کنی یا گوشی گم شود، فقط فایل پشتیبان می‌تواند آن را برگرداند.</p>
     <div class="bkbtns">
@@ -415,7 +417,31 @@ input#amount{font-weight:800;font-size:21px;direction:ltr;text-align:right}
     <div class="msg" id="bkMsg" role="status"></div>
     <button type="button" class="ghost" id="rsUndo" hidden>برگرداندن اطلاعات پاک‌شده</button>
   </section>
+
+  <section class="card lookcard" data-tabs="set" aria-label="ظاهر برنامه">
+    <h2>ظاهر</h2>
+    <div class="look" id="look" role="group" aria-label="ظاهر برنامه">
+      <button type="button" data-v="light" aria-label="روشن" title="روشن"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M18.7 5.3l-1.5 1.5M6.8 17.2l-1.5 1.5"/></svg></button>
+      <button type="button" data-v="dark" aria-label="تیره" title="تیره"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7z"/></svg></button>
+      <button type="button" data-v="auto" title="مثل تنظیم گوشی">خودکار</button>
+    </div>
+  </section>
+<script>
+(function(){
+  var all=document.querySelectorAll("#look button");
+  function mark(){all.forEach(function(b){b.setAttribute("aria-pressed",b.dataset.v===look.get())})}
+  all.forEach(function(b){b.onclick=function(){look.set(b.dataset.v);mark()}});mark();
+})();
+</script>
+
+  <p class="hint saveinfo" id="saveInfo" data-tabs="set"></p>
 </div>
+<nav class="tabs" id="tabs" aria-label="بخش‌های برنامه"><div>
+  <button type="button" data-t="add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>ثبت</button>
+  <button type="button" data-t="list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>دفتر</button>
+  <button type="button" data-t="rep"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-9M12 20V4M19 20v-6"/></svg>گزارش</button>
+  <button type="button" data-t="set"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>تنظیمات</button>
+</div></nav>
 
 <script>
 {
@@ -477,7 +503,8 @@ function words(n){
 const app=window.AndroidApp||{
   load:n=>localStorage.getItem("app-"+n),save:(n,d)=>{localStorage.setItem("app-"+n,d);return true},remove:n=>localStorage.removeItem("app-"+n),
   exportFile(){},chooseFile(){},takeImport:()=>null,takeNotice:()=>null};
-function setStatus(t){$("status").textContent=t}
+// The ordinary "saved here" line lives in settings; only something unusual shows on top
+function setStatus(t){const usual=/^ذخیره (روی|در) /.test(t);$("status").textContent=t;$("status").hidden=usual;if(usual)$("saveInfo").textContent=t}
 function put(name,obj){let ok=false;try{ok=app.save(name,JSON.stringify(obj))}catch(e){}if(!ok)throw new Error("save")}
 function commit(nextTx,nextOut,nextIn,nextFolders){
   if(locked) throw new Error("locked");
@@ -531,20 +558,21 @@ function askTwice(row,text,go){
 }
 
 /* ---------- categories ---------- */
-const withList=l=>type==="in"?[tx,outCats,l]:[tx,l,inCats];
+const withList=l=>editType==="in"?[tx,outCats,l]:[tx,l,inCats];
 function afterCatsChange(){
   if(!catsOf(type).includes(cat)) cat=catsOf(type)[0];
   renderChips();renderCatEdit();renderFoldEdit();render();
 }
 function catMsg(t){$("catMsg").textContent=t}
+let editType="out",editing=null;
 function renderCatEdit(){
   if($("catEdit").hidden) return;
-  const list=catsOf(type);
-  $("catEditTitle").textContent=type==="out"?"دسته‌های هزینه":"دسته‌های درآمد";
+  const list=catsOf(editType);
+  $("catEditTitle").textContent=editType==="out"?"دسته‌های هزینه":"دسته‌های درآمد";
   const rows=$("catRows");rows.innerHTML="";
   list.forEach((name,i)=>{
     const r=document.createElement("div");r.className="catrow";
-    const inp=document.createElement("input");inp.value=name;inp.maxLength=30;inp.id="catName-"+type+"-"+i;inp.setAttribute("aria-label","اسم دسته");
+    const inp=document.createElement("input");inp.value=name;inp.maxLength=30;inp.id="catName-"+editType+"-"+i;inp.setAttribute("aria-label","اسم دسته");
     inp.addEventListener("change",()=>renameCat(name,inp.value,inp));
     inp.addEventListener("keydown",e=>{if(e.key==="Enter")inp.blur()});
     const del=document.createElement("button");del.type="button";del.className="catdel";del.textContent="حذف";
@@ -556,40 +584,44 @@ function renderCatEdit(){
   });
 }
 async function renameCat(old,nv,inp){
-  nv=nv.trim();const list=catsOf(type);
+  nv=nv.trim();const list=catsOf(editType);
   if(!nv||nv===old){inp.value=old;return}
   if(list.includes(nv)){inp.value=old;catMsg("دسته‌ای به اسم «"+nv+"» از قبل هست.");return}
   if(!list.includes(old))return;
-  const k=type,n=tx.filter(t=>t.type===k&&t.cat===old).length,args=withList(list.map(x=>x===old?nv:x));
+  const k=editType,n=tx.filter(t=>t.type===k&&t.cat===old).length,args=withList(list.map(x=>x===old?nv:x));
   args[0]=tx.map(t=>t.type===k&&t.cat===old?Object.assign({},t,{cat:nv}):t);
   try{commit(...args)}catch(e){inp.value=old;catMsg("تغییر ذخیره نشد. دوباره امتحان کن.");return}
-  if(cat===old)cat=nv;
+  if(editType===type&&cat===old)cat=nv;
   afterCatsChange();
   catMsg("«"+old+"» شد «"+nv+"»"+(n?"؛ "+fa(n)+" تراکنش قبلی هم به‌روز شد":"")+".");
 }
 async function deleteCat(name){
-  const list=catsOf(type);if(list.length<2)return;
+  const list=catsOf(editType);if(list.length<2)return;
   if(!list.includes(name))return;
   try{commit(...withList(list.filter(x=>x!==name)))}catch(e){catMsg("حذف نشد. دوباره امتحان کن.");return}
   afterCatsChange();
-  const n=tx.filter(t=>(t.type==="in"?"in":"out")===type&&t.cat===name).length;
+  const n=tx.filter(t=>(t.type==="in"?"in":"out")===editType&&t.cat===name).length;
   catMsg("«"+name+"» حذف شد."+(n?" "+fa(n)+" تراکنش قبلی با همین اسم در دفتر می‌ماند.":""));
 }
 async function addCat(){
-  const nv=$("newCat").value.trim();const list=catsOf(type);
+  const nv=$("newCat").value.trim();const list=catsOf(editType);
   if(!nv){catMsg("اسم دسته را بنویس.");return}
   if(list.includes(nv)){catMsg("دسته‌ای به اسم «"+nv+"» از قبل هست.");return}
   try{commit(...withList(list.concat([nv])))}catch(e){catMsg("اضافه نشد. دوباره امتحان کن.");return}
-  cat=nv;
+  if(editType===type)cat=nv;
   $("newCat").value="";afterCatsChange();catMsg("«"+nv+"» اضافه شد.");
 }
 $("addCat").onclick=addCat;
 $("newCat").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();addCat()}});
-$("catToggle").onclick=()=>{
-  const open=$("catEdit").hidden;$("catEdit").hidden=!open;
-  $("catToggle").setAttribute("aria-expanded",open);$("catToggle").textContent=open?"بستن":"ویرایش دسته‌ها";
-  catMsg("");renderCatEdit();
-};
+// Settings: one list is open at a time
+function showEdit(what){
+  editing=editing===what?null:what;
+  $("foldEdit").hidden=editing!=="fold";$("catEdit").hidden=editing!=="out"&&editing!=="in";
+  if(editing==="out"||editing==="in")editType=editing;
+  [["foldToggle","fold"],["catToggle","out"],["catToggleIn","in"]].forEach(([id,k])=>$(id).setAttribute("aria-expanded",editing===k));
+  $("newCat").value=$("newFold").value="";catMsg("");foldMsg("");renderCatEdit();renderFoldEdit();
+}
+$("foldToggle").onclick=()=>showEdit("fold");$("catToggle").onclick=()=>showEdit("out");$("catToggleIn").onclick=()=>showEdit("in");
 
 /* ---------- folders ---------- */
 function foldMsg(t){$("foldMsg").textContent=t}
@@ -599,12 +631,9 @@ function openFolder(id){cur=id;fold=id;render();$("save").disabled=!canSave()}
 function renderFolders(){
   if(!folders.some(x=>x.id===cur))cur=null;
   if(!folders.some(x=>x.id===fold))fold=cur;
-  const bar=$("fbar"),open=!$("foldEdit").hidden;
+  const bar=$("fbar");
   bar.replaceChildren(chipOf("همه",!cur,()=>openFolder(null)),...folders.map(x=>chipOf(x.name,cur===x.id,()=>openFolder(x.id))));
-  const e=document.createElement("button");e.type="button";e.className="link";e.id="foldToggle";e.textContent=open?"بستن":"ویرایش پوشه‌ها";
-  e.setAttribute("aria-expanded",open);e.setAttribute("aria-controls","foldEdit");
-  e.onclick=()=>{$("foldEdit").hidden=open;foldMsg("");renderFoldEdit();renderFolders()};
-  bar.appendChild(e);
+  bar.firstChild.toggleAttribute("data-off",tab==="add"); // an entry always belongs to one folder
   $("entry").hidden=!cur;$("pickFold").hidden=!!cur;$("entryTitle").textContent=cur?"ثبت در پوشهٔ "+folderName(cur):"ثبت تراکنش";
 }
 function renderFoldEdit(){
@@ -686,7 +715,9 @@ function fillDays(keep){
   fillOpts($("dDay"),Array.from({length:len},(_,i)=>[i+1,faNum(i+1)]),d);
 }
 function getDateISO(){return j2iso(+$("dYear").value,+$("dMon").value,+$("dDay").value)}
-function showDateFa(){$("dateFa").textContent=fmtLong(getDateISO())}
+function showDateFa(){const d=getDateISO();$("dateFa").textContent=(d===todayISO()?"امروز، ":"")+fmtLong(d)}
+function pickDate(open){$("dPick").hidden=!open;$("dEdit").textContent=open?"بستن":"تغییر";$("dEdit").setAttribute("aria-expanded",open)}
+$("dEdit").onclick=()=>pickDate($("dPick").hidden);
 function setDateISO(iso){
   const p=jParts(iso),ty=jParts(todayISO()).y;
   const years=[];for(let y=Math.min(p.y,ty-5);y<=Math.max(p.y,ty+1);y++)years.push([y,faNum(y)]);
@@ -708,7 +739,7 @@ $("save").onclick=async()=>{
   try{
     await addTx(t);
     $("msg").textContent=(type==="out"?"هزینه":"درآمد")+" "+fa(amount)+" تومان در پوشهٔ «"+folderName(t.f)+"» "+(date===todayISO()?"":"برای "+fmtDay(date)+" ")+"ثبت شد.";
-    $("amount").value="";$("note").value="";$("words").textContent="";setDateISO(todayISO());fold=cur;renderFolders();
+    $("amount").value="";$("note").value="";$("words").textContent="";setDateISO(todayISO());pickDate(false);fold=cur;renderFolders();
     const p=jParts(date);if(p.y!==view.y||p.m!==view.m){view={y:p.y,m:p.m};render()}
   }catch(e){$("msg").textContent="ثبت نشد. حافظهٔ گوشی را بررسی کنید و دوباره «ثبت» را بزنید.";$("save").disabled=false}
 };
@@ -718,6 +749,22 @@ $("prev").onclick=()=>{view=view.m===1?{y:view.y-1,m:12}:{y:view.y,m:view.m-1};r
 $("next").onclick=()=>{view=view.m===12?{y:view.y+1,m:1}:{y:view.y,m:view.m+1};render()};
 
 /* ---------- render ---------- */
+/* ---------- the four parts ---------- */
+let tab="add";
+function applyTab(){
+  document.querySelectorAll("[data-tabs]").forEach(e=>e.toggleAttribute("data-off",!e.dataset.tabs.split(" ").includes(tab)||(tab==="rep"&&repMode==="year"&&e.classList.contains("monthbar"))));
+  document.querySelectorAll("#tabs button").forEach(b=>b.dataset.t===tab?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
+  renderFolders();
+}
+function showTab(t){tab=t;if(t!=="add")$("msg").textContent="";applyTab();scrollTo(0,0)}
+document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>showTab(b.dataset.t));
+// The bar steps aside for the keyboard
+const typing=e=>e.target.matches&&e.target.matches("input:not([type=file])");
+let typingTimer=0;
+document.addEventListener("focusin",e=>{if(typing(e)){clearTimeout(typingTimer);document.body.classList.add("typing")}});
+// It returns a moment later, or it would slide under the finger that is pressing "save"
+document.addEventListener("focusout",()=>{clearTimeout(typingTimer);typingTimer=setTimeout(()=>document.body.classList.remove("typing"),350)});
+
 let newestFirst=false;
 const orderStore=window.AndroidApp?{get:()=>AndroidApp.load("order"),set:v=>AndroidApp.save("order",v)}:{get:()=>localStorage.getItem("mahoura-order"),set:v=>localStorage.setItem("mahoura-order",v)};
 try{newestFirst=orderStore.get()==="new"}catch(e){}
@@ -735,21 +782,20 @@ function render(){
   $("sNet").className="big num "+(net<0?"c-out":"");
 
   ["sIn","sOut","sNet"].forEach(i=>$(i).style.setProperty("--n",$(i).firstChild.data.length));
-  $("summary").hidden=$("todayline").hidden=!cur;$("fcards").hidden=$("unitAll").hidden=!!cur;
+  $("summary").hidden=!cur;$("fcards").hidden=$("unitAll").hidden=!!cur;
   $("fcards").innerHTML=cur?"":folders.map(x=>{
     const of=a=>a.filter(t=>folderOf(t)===x.id),m=of(inMonth),a=of(tx),i=sum(m,"in"),o=sum(m,"out"),rest=sum(a,"in")-sum(a,"out");
     return "<button type='button' class='fcard' data-f='"+x.id+"'><b>"+esc(x.name)+"</b><span class='fnet num "+(i-o<0?"c-out":"")+"'><small>ماندهٔ ماه</small> "+signed(i-o)+"</span><span class='fsub'><small>درآمد <span class='num c-in'>"+fa(i)+"</span></small><small>هزینه <span class='num c-out'>"+fa(o)+"</span></small><small>ماندهٔ کل <span class='num"+(rest<0?" c-out":"")+"'>"+signed(rest)+"</span></small></span></button>"}).join("");
-  const td=todayISO(),tt=mine.filter(t=>t.date===td);
-  const all=sum(mine,"in")-sum(mine,"out");
-  $("todayline").innerHTML="<span>امروز: هزینه <b class='num c-out'>"+fa(sum(tt,"out"))+"</b>، درآمد <b class='num c-in'>"+fa(sum(tt,"in"))+"</b></span><span>"+(cur?"ماندهٔ کل این پوشه":"ماندهٔ کل دفتر")+": <b class='num"+(all<0?" c-out":"")+"'>"+(all<0?"−":"")+fa(Math.abs(all))+"</b> تومان</span>";
+  const td=todayISO();
 
   renderReport();
 
+  $("listMsg").textContent="";
   const list=$("list");list.innerHTML="";
   $("listBar").hidden=!inMonth.length;$("order").textContent=newestFirst?"ترتیب: از آخر ماه":"ترتیب: از اول ماه";
   if(!inMonth.length){
     const e=document.createElement("div");e.className="empty";
-    e.innerHTML=tx.length?(cur?"در پوشهٔ «"+esc(folderName(cur))+"»، ":"در ")+MONTHS[view.m-1]+" هنوز چیزی ثبت نشده.":"دفتر خالی است.<br>اولین هزینه یا درآمد امروز را از فرم بالا ثبت کنید؛ مبلغ، دسته و یک توضیح کوتاه کافی است.";
+    e.innerHTML=tx.length?(cur?"در پوشهٔ «"+esc(folderName(cur))+"»، ":"در ")+MONTHS[view.m-1]+" هنوز چیزی ثبت نشده.":"دفتر خالی است.<br>اولین هزینه یا درآمد را در بخش «ثبت» وارد کنید.";
     list.appendChild(e);return;
   }
   const days={};inMonth.forEach(t=>(days[t.date]=days[t.date]||[]).push(t));
@@ -771,7 +817,7 @@ function render(){
       r.querySelector(".txmain span").textContent=t.note||"";
       const del=r.querySelector(".del");
       del.onclick=()=>askTwice(r,(t.type==="in"?"درآمد ":"هزینهٔ ")+fa(t.amount)+" تومان، "+t.cat+(t.note?" ("+t.note+")":"")+" حذف شود؟",
-        async()=>{try{await removeTx(t.id)}catch(e){$("msg").textContent="حذف نشد. دوباره تلاش کنید."}});
+        async()=>{try{await removeTx(t.id)}catch(e){$("listMsg").textContent="حذف نشد. دوباره تلاش کنید."}});
       box.appendChild(r);
     });
     list.appendChild(box);
@@ -799,56 +845,29 @@ const ofFolder=()=>cur?"، پوشهٔ "+folderName(cur):"، هر پوشه جدا
 function eachFolder(arr){
   return folders.map(x=>{const a=arr.filter(t=>folderOf(t)===x.id);if(!a.length)return "";
     const i=sumOf(a,"in"),o=sumOf(a,"out");
-    return "<div class='fsec'><h3>"+esc(x.name)+"</h3><div class='stats'>"+stat("درآمد",tom(i),"")+stat("هزینه",tom(o),"")+
-      stat("مانده",signed(i-o)+" <small class='muted'>تومان</small>","")+stat("تعداد تراکنش",fa(a.length),"")+"</div>"+
-      catBars(a,"out","هزینه به تفکیک دسته")+catBars(a,"in","درآمد به تفکیک دسته")+
+    return "<div class='fsec'><h3>"+esc(x.name)+"</h3>"+threeSums(i,o)+catBars(a,"out","هزینه به تفکیک دسته")+catBars(a,"in","درآمد به تفکیک دسته")+
       "<button type='button' class='link' data-f='"+x.id+"'>گزارش کامل "+esc(x.name)+"</button></div>"}).join("");
 }
 $("fcards").addEventListener("click",e=>{const b=e.target.closest("[data-f]");if(b)openFolder(b.dataset.f)});
 $("repBody").addEventListener("click",e=>{const b=e.target.closest("[data-f]");if(b)openFolder(b.dataset.f)});
-function daysPassed(y,m){
-  const t=jParts(todayISO());
-  if(y<t.y||(y===t.y&&m<t.m)) return monLen(y,m);
-  if(y===t.y&&m===t.m) return t.d;
-  return 0;
-}
+const threeSums=(i,o)=>"<div class='stats'>"+stat("درآمد",tom(i),"")+stat("هزینه",tom(o),"")+stat("مانده",signed(i-o)+" <small>تومان</small>","")+"</div>";
 function monthReport(){
   const {y,m}=view,arr=txIn(y,m),mi=sumOf(arr,"in"),mo=sumOf(arr,"out");
   $("repTitle").textContent="گزارش "+MONTHS[m-1]+" "+faDigits(y)+ofFolder();
   if(!arr.length) return "<div class='empty'>در "+MONTHS[m-1]+" "+faDigits(y)+" تراکنشی ثبت نشده.</div>";
   if(!cur)return eachFolder(arr);
-  const prev=m===1?{y:y-1,m:12}:{y,m:m-1},pa=txIn(prev.y,prev.m),po=sumOf(pa,"out"),pi=sumOf(pa,"in");
-  const dp=daysPassed(y,m),avg=dp?mo/dp:0;
-  const big=arr.filter(t=>kindOf(t)==="out").sort((a,b)=>b.amount-a.amount)[0];
-  const ch=(cur,old)=>old?(cur>=old?"▲ ":"▼ ")+"٪"+fa(Math.abs(Math.round((cur-old)/old*100)))+" نسبت به "+MONTHS[prev.m-1]:"در "+MONTHS[prev.m-1]+" ثبت نشده";
-  const net=mi-mo,rate=mi?Math.round(net/mi*100):null;
-  return "<div class='stats'>"+
-    stat("درآمد",tom(mi),ch(mi,pi))+
-    stat("هزینه",tom(mo),ch(mo,po))+
-    stat("مانده",signed(net)+" <small class='muted'>تومان</small>",rate!==null?"پس‌انداز ٪"+fa(Math.max(rate,0))+" از درآمد":"")+
-    stat("میانگین هزینهٔ روزانه",tom(avg),dp?"در "+faDigits(dp)+" روز":"")+
-    stat("تعداد تراکنش",fa(arr.length),fa(arr.filter(t=>kindOf(t)==="out").length)+" هزینه، "+fa(arr.filter(t=>kindOf(t)==="in").length)+" درآمد")+
-    stat("بزرگ‌ترین هزینه",big?tom(big.amount):"—",big?esc(big.cat)+"، "+fmtDay(big.date):"")+
-    "</div>"+catBars(arr,"out","هزینه به تفکیک دسته")+catBars(arr,"in","درآمد به تفکیک دسته");
+  return threeSums(mi,mo)+catBars(arr,"out","هزینه به تفکیک دسته")+catBars(arr,"in","درآمد به تفکیک دسته");
 }
 function yearReport(){
   const y=view.y,arr=txIn(y),yi=sumOf(arr,"in"),yo=sumOf(arr,"out");
   $("repTitle").textContent="گزارش سال "+faDigits(y)+ofFolder();$("yName").textContent=faDigits(y);
   if(!arr.length) return "<div class='empty'>در سال "+faDigits(y)+" تراکنشی ثبت نشده.</div>";
   if(!cur)return eachFolder(arr);
-  const t=jParts(todayISO()),months=y<t.y?12:y===t.y?t.m:0;
+  const t=jParts(todayISO());
   const per=MONTHS.map((n,i)=>{const a=arr.filter(x=>jParts(x.date).m===i+1);return {n,i:sumOf(a,"in"),o:sumOf(a,"out"),c:a.length}});
   const max=Math.max(1,...per.map(p=>Math.max(p.i,p.o)));
-  const top=per.filter(p=>p.o).sort((a,b)=>b.o-a.o)[0],best=per.filter(p=>p.c).sort((a,b)=>(b.i-b.o)-(a.i-a.o))[0];
-  const net=yi-yo;
-  return "<div class='stats'>"+
-    stat("درآمد سال",tom(yi),"")+stat("هزینهٔ سال",tom(yo),"")+
-    stat("ماندهٔ سال",signed(net)+" <small class='muted'>تومان</small>",yi?"پس‌انداز ٪"+fa(Math.max(Math.round(net/yi*100),0))+" از درآمد":"")+
-    stat("میانگین هزینهٔ ماهانه",tom(months?yo/months:0),months?"در "+faDigits(months)+" ماه":"")+
-    stat("پرخرج‌ترین ماه",top?top.n:"—",top?fa(top.o)+" تومان":"")+
-    stat("بهترین ماه",best?best.n:"—",best?"مانده "+signed(best.i-best.o)+" تومان":"")+
-    "</div><div class='rsub'>ماه به ماه</div><div class='legend'><span><i style='background:var(--in)'></i>درآمد</span><span><i style='background:var(--out)'></i>هزینه</span><span>عدد سمت چپ: مانده</span></div><div>"+
-    per.map((p,i)=>"<div class='mrow"+(y===t.y&&i+1===t.m?" cur":"")+"'><span>"+p.n+"</span><div class='mbars'><div class='bar in'><i style='width:"+(p.i/max*100)+"%'></i></div><div class='bar'><i style='width:"+(p.o/max*100)+"%'></i></div></div><span class='mnet num "+(p.i-p.o<0?"c-out":p.c?"c-in":"muted")+"'>"+(p.c?signed(p.i-p.o):"—")+"</span></div>").join("")+
+  return threeSums(yi,yo)+"<div class='rsub'>ماه به ماه</div><div class='legend'><span><i style='background:var(--in)'></i>درآمد</span><span><i style='background:var(--out)'></i>هزینه</span><span>عدد سمت چپ: مانده</span></div><div>"+
+    per.map((p,i)=>!p.c?"":"<div class='mrow"+(y===t.y&&i+1===t.m?" cur":"")+"'><span>"+p.n+"</span><div class='mbars'><div class='bar in'><i style='width:"+(p.i/max*100)+"%'></i></div><div class='bar'><i style='width:"+(p.o/max*100)+"%'></i></div></div><span class='mnet num "+(p.i-p.o<0?"c-out":p.c?"c-in":"muted")+"'>"+(p.c?signed(p.i-p.o):"—")+"</span></div>").join("")+
     "</div>"+catBars(arr,"out","هزینهٔ سال به تفکیک دسته")+catBars(arr,"in","درآمد سال به تفکیک دسته");
 }
 function renderReport(){
@@ -857,8 +876,8 @@ function renderReport(){
   $("repBody").innerHTML=repMode==="year"?yearReport():monthReport();
   showPdfButton();
 }
-$("rMonth").onclick=()=>{repMode="month";renderReport()};
-$("rYear").onclick=()=>{repMode="year";renderReport()};
+$("rMonth").onclick=()=>{repMode="month";renderReport();applyTab()};
+$("rYear").onclick=()=>{repMode="year";renderReport();applyTab()};
 $("yPrev").onclick=()=>{view={y:view.y-1,m:view.m};render()};
 $("yNext").onclick=()=>{view={y:view.y+1,m:view.m};render()};
 
@@ -1068,6 +1087,7 @@ setDateISO(todayISO());
 initStore();
 setType("out");
 render();showLast();showUndo();
+showTab(locked?"set":"add");
 window.appEvent();
 }
 </script>
