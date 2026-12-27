@@ -144,8 +144,8 @@ h1,h2{font-family:var(--font);margin:0;line-height:1.4}
   if("serviceWorker" in navigator){
     navigator.serviceWorker.register("sw.js").catch(function(){});
     navigator.serviceWorker.ready.then(function(){
-      offline=true;var s=document.getElementById("status");
-      if(s&&s.textContent==="ذخیره روی همین گوشی")s.textContent=window.AndroidApp.statusText();
+      offline=true;["status","saveInfo"].forEach(function(id){var s=document.getElementById(id);
+      if(s&&s.textContent==="ذخیره روی همین گوشی")s.textContent=window.AndroidApp.statusText()});
     });
   }
 })();
